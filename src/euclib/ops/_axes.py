@@ -1,6 +1,10 @@
 # -*- coding: utf-8 -*-
 ###############################################################################
 # euclib/ops/_axes.py
+#
+# AI-ASSISTANCE NOTICE
+# This file was written with AI assistance and has not yet been carefully
+# reviewed by a human. Verify behaviour against the tests.
 '''The directions a set of positions is aligned along, and the box it fills.
 
 A cloud of points has no orientation of its own, but which way it is stretched

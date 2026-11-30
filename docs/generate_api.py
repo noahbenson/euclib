@@ -3,6 +3,17 @@
 ################################################################################
 # docs/generate_api.py
 #
+# AI-ASSISTANCE NOTICE
+# This file was written with AI assistance and has not yet been carefully
+# reviewed by a human. Verify behaviour against the tests.
+
+'''Generate the API-reference pages from the library's docstrings.
+
+The pages are written as MyST Markdown, one page per public module, before the
+Jupyter Book build. The docstrings are the single source of truth.
+'''
+
+#
 # Generates the API-reference pages of the euclib documentation as MyST
 # Markdown, one page per public module.
 #
@@ -132,8 +143,8 @@ def render_module(name, module):
     moddoc = render_docstring(module)
     if moddoc:
         lines += [moddoc, '']
-    # The top-level ``euclib`` module re-exports submodules only and has no
-    # ``__all__``; for it, list the documented submodules instead of members.
+    # Every public module has an ``__all__``, including the top-level
+    # ``euclib``; the fallback to submodules is kept for a module that does not.
     members = getattr(module, '__all__', None)
     if members is None:
         member_names = [n for n, _ in MODULES if n != name]
@@ -146,20 +157,25 @@ def render_module(name, module):
         lines.append(render_object(member, obj))
     return '\n'.join(lines) + '\n'
 
-def main():
-    here = Path(__file__).resolve().parent / 'euclib'
-    outdir = here / 'api'
-    outdir.mkdir(parents=True, exist_ok=True)
-    index = ['# API Reference', '',
+def render_index():
+    "Renders the API-reference index, with the same warning as the pages."
+    lines = ['# API Reference', '', AI_WARNING, '',
              'The pages below are generated from the docstrings in the source '
              'by `docs/generate_api.py`; the docstrings are the single source '
              'of truth for this reference, so it cannot drift from the code.',
              '']
     for name, module in MODULES:
+        lines.append(f'- [{name}](api/{page_slug(name)}.md)')
+    return '\n'.join(lines) + '\n'
+
+def main():
+    here = Path(__file__).resolve().parent / 'euclib'
+    outdir = here / 'api'
+    outdir.mkdir(parents=True, exist_ok=True)
+    for name, module in MODULES:
         text = render_module(name, module)
         (outdir / f'{page_slug(name)}.md').write_text(text)
-        index.append(f'- [{name}](api/{page_slug(name)}.md)')
-    (here / 'api.md').write_text('\n'.join(index) + '\n')
+    (here / 'api.md').write_text(render_index())
     print(f'wrote {len(MODULES)} API pages to {outdir}')
 
 if __name__ == '__main__':

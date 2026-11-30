@@ -1,6 +1,10 @@
 # -*- coding: utf-8 -*-
 ###############################################################################
 # euclib/test/abc/test_core.py
+#
+# AI-ASSISTANCE NOTICE
+# This file was written with AI assistance and has not yet been carefully
+# reviewed by a human. Verify behaviour against the tests.
 '''Tests for the ``euclib.abc._core`` module.
 
 These tests pin the ``immlib.workflow.plantype`` behaviors on which the entire

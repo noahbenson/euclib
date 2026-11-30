@@ -1,6 +1,10 @@
 # -*- coding: utf-8 -*-
 ###############################################################################
 # euclib/test/types/test_coordinate_gradients.py
+#
+# AI-ASSISTANCE NOTICE
+# This file was written with AI assistance and has not yet been carefully
+# reviewed by a human. Verify behaviour against the tests.
 '''Tests for a geometry whose *coordinates* are a tensor.
 
 The third of the three things a caller may want a derivative through, after the

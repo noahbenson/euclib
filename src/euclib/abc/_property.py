@@ -1,6 +1,10 @@
 # -*- coding: utf-8 -*-
 ###############################################################################
 # euclib/abc/_property.py
+#
+# AI-ASSISTANCE NOTICE
+# This file was written with AI assistance and has not yet been carefully
+# reviewed by a human. Verify behaviour against the tests.
 '''The ``Property`` type and the metadata rules that govern it.
 
 A ``Property`` pairs a value array with the metadata that governs how that
@@ -74,8 +78,9 @@ QUALITATIVE = 'qualitative'
 VARTYPES = (QUANTITATIVE, QUALITATIVE)
 
 #: The interpolation methods that ``euclib`` defines. A method names a scheme
-#: for fitting a field through a simplex's values; not all of them are
-#: implemented yet, which is what ``INTERP_SUPPORTED`` records.
+#: for fitting a field through a simplex's values; which methods a particular
+#: geometry supports is recorded in the ``INTERP_SUPPORTED_*`` constants and
+#: reported by ``supported_interp``.
 #:
 #: Two of them are the schemes for a polynomial. ``'polynomial'`` fits the
 #: monomial basis to an element's data by least squares, taking the solution of

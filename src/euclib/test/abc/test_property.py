@@ -1,6 +1,10 @@
 # -*- coding: utf-8 -*-
 ###############################################################################
 # euclib/test/abc/test_property.py
+#
+# AI-ASSISTANCE NOTICE
+# This file was written with AI assistance and has not yet been carefully
+# reviewed by a human. Verify behaviour against the tests.
 '''Tests for the ``euclib.abc._property`` module.'''
 
 # Dependencies ###############################################################

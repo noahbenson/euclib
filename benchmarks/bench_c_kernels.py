@@ -1,6 +1,10 @@
 # -*- coding: utf-8 -*-
 ###############################################################################
 # euclib/test/bench_c_kernels.py
+#
+# AI-ASSISTANCE NOTICE
+# This file was written with AI assistance and has not yet been carefully
+# reviewed by a human. Verify behaviour against the tests.
 '''Measures the C kernels against the pure-Python ones.
 
 This is a harness rather than a test: what it prints depends on the machine, so
@@ -11,7 +15,7 @@ interest if the operation around it spends its time elsewhere.
 
 Run it with::
 
-    python3 -m euclib.test.bench_c_kernels
+    python3 benchmarks/bench_c_kernels.py
 
 Each row reports the two implementations, the ratio between them, and the
 dtype and shape of the answer, so that a silent disagreement between them would
@@ -30,6 +34,7 @@ from euclib import grid, ops, tetmesh, trimesh
 from euclib.utils import (
     split_cells, tetrahedron_box_intersection, tetrahedron_box_vertices)
 from euclib.utils._core import using_c_extension
+from euclib._init import spatial_index_min_items
 
 
 # Timing #####################################################################
@@ -353,8 +358,8 @@ def bench_search():
         took = perf_counter() - start
         print(f"  {count:6d} positions  {took * 1e3:9.2f} ms"
               f"   {took / count * 1e6:8.2f} us each")
-    print(f"  ({nodes} vertices, {mesh.topo.simplex_count.sum()} simplices;"
-          f" the index exists above {mesh.spatial_index_min_items})")
+    print(f"  ({nodes} vertices, {sum(mesh.topo.simplex_count)} simplices;"
+          f" the index exists above {spatial_index_min_items})")
     print()
 
 

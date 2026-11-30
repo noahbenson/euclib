@@ -1,6 +1,10 @@
 # -*- coding: utf-8 -*-
 ###############################################################################
 # euclib/test/__main__.py
+#
+# AI-ASSISTANCE NOTICE
+# This file was written with AI assistance and has not yet been carefully
+# reviewed by a human. Verify behaviour against the tests.
 '''Runs the ``euclib`` unit tests via ``python -m euclib.test``.
 
 This runs the *whole* suite, which is what it is for. To run part of it, use

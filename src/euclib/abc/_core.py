@@ -1,6 +1,10 @@
 # -*- coding: utf-8 -*-
 ###############################################################################
 # euclib/abc/_core.py
+#
+# AI-ASSISTANCE NOTICE
+# This file was written with AI assistance and has not yet been carefully
+# reviewed by a human. Verify behaviour against the tests.
 '''Core metaclass and shared machinery for ``euclib``'s abstract types.
 
 Every type in ``euclib`` is an ``immlib`` ``planobject``: its constructor

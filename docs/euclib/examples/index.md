@@ -1,5 +1,15 @@
 # Example Gallery
 
+:::{admonition} Warning: This page was written with AI assistance.
+:class: warning
+
+This page was written using AI assistance and has not yet been carefully
+reviewed by a human. Its code runs and its claims are checked against the test
+suite, but a person has not read it end to end. Treat it as an unreviewed draft:
+verify the behaviour you depend on against the API reference and the tests, and
+report anything that looks wrong.
+:::
+
 Each page in this gallery documents a single example of `euclib` in use. The
 examples are **adapted from the test suites of two established geometry
 libraries**, [`pyvista`](https://github.com/pyvista/pyvista) and

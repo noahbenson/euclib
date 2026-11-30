@@ -1,5 +1,15 @@
 # Building the `euclib` documentation
 
+:::{admonition} Warning: This page was written with AI assistance.
+:class: warning
+
+This page was written using AI assistance and has not yet been carefully
+reviewed by a human. Its code runs and its claims are checked against the test
+suite, but a person has not read it end to end. Treat it as an unreviewed draft:
+verify the behaviour you depend on against the API reference and the tests, and
+report anything that looks wrong.
+:::
+
 The documentation is a **Jupyter Book 2** site (mystmd). Jupyter Book 2 uses the
 `myst.yml` configuration format rather than Jupyter Book 1's `_config.yml` and
 `_toc.yml`, so the site is configured by `docs/euclib/myst.yml`. The workflow
@@ -25,15 +35,15 @@ mirrors the one already used by
 
 The build uses its own conda environment, `euclib` (Python 3.11). The local
 checkouts of `immlib`, `pcollections`, and `docshare` are installed **editable
-with `--no-deps`**, because `euclib` declares `immlib >= 1.0` / `docshare >= 1.0`
-while the checkouts are 0.2.x, and the `--no-deps` avoids pip trying to replace
-them from PyPI.
+with `--no-deps`**, because `euclib` declares `immlib >= 1.0.0rc2` /
+`docshare >= 0.3.0` and the checkouts may not satisfy those floors when pip
+resolves from PyPI; `--no-deps` avoids replacing them.
 
 ```bash
 conda create -n euclib python=3.11 -y
 conda activate euclib
 pip install numpy ipykernel matplotlib "jupyter-book>=2" k3d \
-            joblib pyyaml "cloudpathlib[s3,gs,azure]>=0.18,<0.26" \
+            pyyaml "cloudpathlib[s3,gs,azure]>=0.18,<0.26" \
             "pint>=0.24,<0.27" "scipy>=1.8"
 pip install -e ../immlib -e ../pcollections -e ../docshare -e .. --no-deps
 python -m ipykernel install --user --name euclib --display-name "Python (euclib)"
@@ -90,6 +100,7 @@ Pinned revisions used so far:
 |---|---|
 | `pyvista/pyvista` | `85fbb5c71c02943ebe9dd10051235fe4d05b39aa` |
 | `trimesh/trimesh` | `fcf660feb0a14c68fd3945789e8ed77e260f9167` |
+| `mikedh/trimesh` | `6c158cce226500fc64b12acd265af0cf01d1c212` |
 
 ## Figures
 

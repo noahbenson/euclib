@@ -1,6 +1,10 @@
 # -*- coding: utf-8 -*-
 ###############################################################################
 # euclib/test/utils/test_quadrature.py
+#
+# AI-ASSISTANCE NOTICE
+# This file was written with AI assistance and has not yet been carefully
+# reviewed by a human. Verify behaviour against the tests.
 '''Tests for the ``euclib.utils._quadrature`` module.
 
 The rule a quadrature is checked against is the monomial integral: a rule is

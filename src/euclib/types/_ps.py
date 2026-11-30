@@ -1,6 +1,10 @@
 # -*- coding: utf-8 -*-
 ###############################################################################
 # euclib/types/_ps.py
+#
+# AI-ASSISTANCE NOTICE
+# This file was written with AI assistance and has not yet been carefully
+# reviewed by a human. Verify behaviour against the tests.
 '''The Powell-Sabin element: a C1 piecewise quadratic on a triangle.
 
 A macro triangle is split into six by joining its incenter to its three corners

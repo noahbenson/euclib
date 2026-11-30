@@ -1,6 +1,10 @@
 # -*- coding: utf-8 -*-
 ###############################################################################
 # euclib/utils/_pycore.py
+#
+# AI-ASSISTANCE NOTICE
+# This file was written with AI assistance and has not yet been carefully
+# reviewed by a human. Verify behaviour against the tests.
 '''Pure-Python implementations of ``euclib``'s performance-critical kernels.
 
 Every function in this module has a counterpart in the optional ``euclib._c``

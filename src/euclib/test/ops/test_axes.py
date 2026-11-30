@@ -1,6 +1,10 @@
 # -*- coding: utf-8 -*-
 ###############################################################################
 # euclib/test/ops/test_axes.py
+#
+# AI-ASSISTANCE NOTICE
+# This file was written with AI assistance and has not yet been carefully
+# reviewed by a human. Verify behaviour against the tests.
 '''Tests for the principal axes and oriented bounding boxes in ``_axes``.
 
 The axes are the singular vectors of the centred positions, so the tests are

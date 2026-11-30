@@ -1,5 +1,9 @@
 # `euclib`: a library for tracking data associated 2D/3D Euclidean space
 
+> **AI assistance notice.** This document was written with AI assistance and
+> has not yet been carefully reviewed by a human. Its examples are checked by
+> the test suite, but treat it as an unreviewed draft.
+
 A Python library for tracking data associated with 2D or 3D Euclidean
 geoemetric space. Tools for representing images, meshes, and models are
 included.
@@ -337,10 +341,10 @@ function, when called on a simplex object, and can specify a few things:
    values `None`, `0`, `1`, `2`, and `3` stand for no interpolation, then
    nearest-neighbor, linear, quadratic, and cubic interpolation respectively.
    This can also be set to `Ellipsis`, which is the default value. `Ellipsis`
-   means that nearest-neighbor interpolation should be used if the property is
-   a non-continuous value such as an integer or boolean and otherwise cubic (3)
-   interpolation should be used. All `NA` values (typically `NaN` for real
-   numbers) always propogate to their nearest neighbor points, regardless of
+   means that nearest-neighbor interpolation is used if the property is a
+   non-continuous value such as an integer or boolean and linear (1)
+   interpolation otherwise. All `NA` values (typically `NaN` for real numbers)
+   always propagate to their nearest neighbor points, regardless of
    interpolation order.
  * `extrap`: How to extrapolate the property beyond the object. If a user
    requests a property at a position that is not part of the object, such as

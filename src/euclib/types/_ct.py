@@ -1,6 +1,10 @@
 # -*- coding: utf-8 -*-
 ###############################################################################
 # euclib/types/_ct.py
+#
+# AI-ASSISTANCE NOTICE
+# This file was written with AI assistance and has not yet been carefully
+# reviewed by a human. Verify behaviour against the tests.
 '''The Clough-Tocher element: a C1 piecewise cubic on a triangle.
 
 A macro triangle is split into three by joining its centroid to its corners, and

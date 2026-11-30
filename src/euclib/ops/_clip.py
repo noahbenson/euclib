@@ -1,6 +1,10 @@
 # -*- coding: utf-8 -*-
 ###############################################################################
 # euclib/ops/_clip.py
+#
+# AI-ASSISTANCE NOTICE
+# This file was written with AI assistance and has not yet been carefully
+# reviewed by a human. Verify behaviour against the tests.
 '''Cutting a volume with a plane: the solid on one side, and the cut's curve.
 
 A plane divides space in two, and it divides a solid into two solids. Asking

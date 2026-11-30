@@ -1,6 +1,10 @@
 # -*- coding: utf-8 -*-
 ###############################################################################
 # euclib/abc/_topo.py
+#
+# AI-ASSISTANCE NOTICE
+# This file was written with AI assistance and has not yet been carefully
+# reviewed by a human. Verify behaviour against the tests.
 '''The ``Topology`` types and the machinery for local coordinates.
 
 A *topology* describes the connectivity of a geometric object independently of

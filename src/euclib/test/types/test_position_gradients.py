@@ -1,6 +1,10 @@
 # -*- coding: utf-8 -*-
 ###############################################################################
 # euclib/test/types/test_position_gradients.py
+#
+# AI-ASSISTANCE NOTICE
+# This file was written with AI assistance and has not yet been carefully
+# reviewed by a human. Verify behaviour against the tests.
 '''Tests that a tensor position, and a tensor value, carry their gradients.
 
 An interpolation here is ``sum_k w_k v_k``: the weights follow the geometry and

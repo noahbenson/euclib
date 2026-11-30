@@ -1,6 +1,10 @@
 # -*- coding: utf-8 -*-
 ###############################################################################
 # euclib/test/test_docs.py
+#
+# AI-ASSISTANCE NOTICE
+# This file was written with AI assistance and has not yet been carefully
+# reviewed by a human. Verify behaviour against the tests.
 '''Tests that ``euclib``'s documentation is valid.
 
 Every public object's docstring must parse as NumPy-style documentation, its
@@ -285,7 +289,10 @@ class TestTheDocumentationLinks(TestCase):
 
     def _root(self, /):
         from pathlib import Path
-        return Path(__file__).resolve().parents[3] / 'docs' / 'euclib'
+        root = Path(__file__).resolve().parents[3] / 'docs' / 'euclib'
+        if not root.exists():
+            self.skipTest("the docs checkout is not present")
+        return root
 
     def _listed(self, entries, /):
         '''Every file named by a table of contents, at any depth.'''
@@ -313,9 +320,11 @@ class TestTheDocumentationLinks(TestCase):
         root = self._root()
         listed = self._contents()
         on_disk = {str(p.relative_to(root)) for p in self._pages()}
-        # The API-reference pages are written by docs/generate_api.py during the
-        # build, so they are named in the contents and absent from the tree.
-        generated = {one for one in listed if one.startswith('api/')}
+        # The API-reference pages and the index are written by
+        # docs/generate_api.py during the build, so they are named in the
+        # contents and absent from a fresh checkout.
+        generated = {one for one in listed
+                     if one.startswith('api/') or one == 'api.md'}
         with self.subTest(fault='on disk but not in the contents'):
             self.assertEqual(sorted(on_disk - listed - generated), [])
         with self.subTest(fault='in the contents but not on disk'):
@@ -350,44 +359,32 @@ class TestTheDocumentationLinks(TestCase):
                                   f" build/ rather than the page")
 
 class TestTheAIWarning(TestCase):
-    '''That every substantive page says it has not been reviewed by a person.
+    '''That every page says it was written with AI assistance.
 
-    The prose in this documentation was written with AI assistance. The pages
-    that state an operation --- the examples and the API reference --- carry a
-    warning at the top saying so; the overview pages and the intro do not,
-    because they describe the library rather than make claims a reader might
-    act on.
+    Every page carries the warning, including the overviews and the generated
+    API index. The sole exception is the verbatim MIT license text, which is
+    not prose this project wrote.
     '''
 
-    #: The pages that are overviews rather than substance.
-    OVERVIEWS = {'intro.md', 'intro/about.md', 'intro/design.md',
-                 'intro/getting-started.md', 'license.md', 'api.md',
-                 'examples/index.md'}
+    #: Pages that are legal text rather than project prose.
+    EXEMPT = {'license.md'}
 
     def _pages(self):
         here = pathlib.Path(__file__).resolve().parents[3] / 'docs' / 'euclib'
+        if not here.exists():
+            self.skipTest("the docs checkout is not present")
         return {str(p.relative_to(here)): p
                 for p in here.rglob('*.md') if '_build' not in p.parts}
 
-    def test_every_substantive_page_warns(self):
+    def test_every_page_warns(self):
         pages = self._pages()
         self.assertGreater(len(pages), 40, "the walk is not looking where they are")
         for (rel, path) in sorted(pages.items()):
-            if rel in self.OVERVIEWS:
+            if rel in self.EXEMPT:
                 continue
             with self.subTest(page=rel):
                 text = path.read_text()
                 self.assertIn('written with AI assistance', text,
                               f"{rel} does not say it was written with AI"
                               f" assistance")
-
-    def test_the_overview_pages_do_not_warn(self):
-        # An overview that says it has not been reviewed would be speaking about
-        # itself rather than about an operation, and the warning is for the
-        # latter.
-        pages = self._pages()
-        for rel in sorted(self.OVERVIEWS):
-            with self.subTest(page=rel):
-                self.assertNotIn('written with AI assistance',
-                                 pages[rel].read_text())
 

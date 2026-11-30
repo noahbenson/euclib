@@ -66,6 +66,7 @@ jobs:
           BASE_URL: /euclib
         run: |
           python docs/generate_api.py
+          python -m unittest euclib.test.test_docs euclib.test.test_notices
           cd docs/euclib
           jupyter-book build --html --execute
       # Upload the book's HTML as an artifact.

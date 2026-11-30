@@ -1,6 +1,10 @@
 # -*- coding: utf-8 -*-
 ###############################################################################
 # euclib/__init__.py
+#
+# AI-ASSISTANCE NOTICE
+# This file was written with AI assistance and has not yet been carefully
+# reviewed by a human. Verify behaviour against the tests.
 '''``euclib``: a library for tracking data associated with 2D/3D Euclidean space.
 
 ``euclib`` represents spatial data such as point clouds, paths, triangle and

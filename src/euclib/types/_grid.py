@@ -1,6 +1,10 @@
 # -*- coding: utf-8 -*-
 ###############################################################################
 # euclib/types/_grid.py
+#
+# AI-ASSISTANCE NOTICE
+# This file was written with AI assistance and has not yet been carefully
+# reviewed by a human. Verify behaviour against the tests.
 '''B-splines, and the prefilter that makes them interpolate.
 
 A grid's other kernels -- the box, the triangle, the cubic convolution -- are

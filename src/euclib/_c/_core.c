@@ -2,6 +2,10 @@
  *******************************************************************************
  * euclib/_c/_core.c
  *
+ * AI-ASSISTANCE NOTICE
+ * This file was written with AI assistance and has not yet been carefully
+ * reviewed by a human. Verify behaviour against the tests.
+ *
  * The optional C kernels of the euclib library.
  *
  * Every function here has a pure-Python counterpart in euclib.utils._pycore,

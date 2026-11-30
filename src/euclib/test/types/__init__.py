@@ -1,6 +1,10 @@
 # -*- coding: utf-8 -*-
 ###############################################################################
 # euclib/test/types/__init__.py
+#
+# AI-ASSISTANCE NOTICE
+# This file was written with AI assistance and has not yet been carefully
+# reviewed by a human. Verify behaviour against the tests.
 '''Tests for the ``euclib.types`` subpackage.The modules are re-exported wholesale: this package deliberately carries no
 ``__all__``, because a hand-maintained list of test cases drifts, and the drift
 is silent --- a class left out of it is a class the ``python -m euclib.test``

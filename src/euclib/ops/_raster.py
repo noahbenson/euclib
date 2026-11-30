@@ -1,6 +1,10 @@
 # -*- coding: utf-8 -*-
 ###############################################################################
 # euclib/ops/_raster.py
+#
+# AI-ASSISTANCE NOTICE
+# This file was written with AI assistance and has not yet been carefully
+# reviewed by a human. Verify behaviour against the tests.
 '''Turning a two-dimensional path into a grid of covered cells.
 
 A path is a curve in continuous space; a grid is a lattice of cells. Rasterizing

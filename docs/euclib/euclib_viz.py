@@ -3,6 +3,17 @@
 ################################################################################
 # docs/euclib/euclib_viz.py
 #
+# AI-ASSISTANCE NOTICE
+# This file was written with AI assistance and has not yet been carefully
+# reviewed by a human. Verify behaviour against the tests.
+
+'''Figure helpers for the euclib example pages.
+
+The documentation uses ``k3d`` for interactive 3D views and ``matplotlib`` for
+2D images and for the static 3D figures committed under ``examples/_figures``.
+'''
+
+#
 # Figure helpers for the euclib example pages.
 #
 # The documentation uses two plotting backends:

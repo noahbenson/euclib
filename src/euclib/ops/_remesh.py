@@ -1,6 +1,10 @@
 # -*- coding: utf-8 -*-
 ###############################################################################
 # euclib/ops/_remesh.py
+#
+# AI-ASSISTANCE NOTICE
+# This file was written with AI assistance and has not yet been carefully
+# reviewed by a human. Verify behaviour against the tests.
 '''Adding detail to a triangle mesh, and removing needless detail from a path.
 
 Subdivision replaces one triangle with four by joining its edge midpoints. The

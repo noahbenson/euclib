@@ -1,6 +1,10 @@
 # -*- coding: utf-8 -*-
 ###############################################################################
 # euclib/utils/_hash.py
+#
+# AI-ASSISTANCE NOTICE
+# This file was written with AI assistance and has not yet been carefully
+# reviewed by a human. Verify behaviour against the tests.
 '''Canonical content hashing for the array-like payloads that ``euclib`` stores.
 
 ``euclib`` types overload ``__eq__`` to compare their *content* rather than

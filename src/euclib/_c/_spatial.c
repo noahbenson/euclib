@@ -2,6 +2,10 @@
  *******************************************************************************
  * euclib/_c/_spatial.c
  *
+ * AI-ASSISTANCE NOTICE
+ * This file was written with AI assistance and has not yet been carefully
+ * reviewed by a human. Verify behaviour against the tests.
+ *
  * The C counterpart of the spatial index's queries.
  *
  * The pure-Python tree in euclib.utils._spatial answers one query position at a

@@ -1,6 +1,10 @@
 # -*- coding: utf-8 -*-
 ###############################################################################
 # euclib/ops/_smooth.py
+#
+# AI-ASSISTANCE NOTICE
+# This file was written with AI assistance and has not yet been carefully
+# reviewed by a human. Verify behaviour against the tests.
 '''Smoothing a property over a mesh, or an image over a grid.
 
 The mesh side is the discrete Laplace operator: the *stiffness* matrix, whose

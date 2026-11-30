@@ -1,6 +1,10 @@
 # -*- coding: utf-8 -*-
 ###############################################################################
 # euclib/types/_interp.py
+#
+# AI-ASSISTANCE NOTICE
+# This file was written with AI assistance and has not yet been carefully
+# reviewed by a human. Verify behaviour against the tests.
 '''The interpolation engine: reading a property at arbitrary positions.
 
 Every geometric object can already say where a position lies in its own terms
@@ -3225,9 +3229,6 @@ __all__ = ('interpolate', 'to_loc', 'is_local_at', 'to_query')
 #
 # What is built is the Bezier construction: the control values that make two
 # elements agree on a shared face, which is a quadratic or a cubic's worth of
-# the corners' data and no more. The schemes that go further --- Clough-Tocher,
-# which subdivides a triangle into three so that a cubic can agree in value *and*
-# gradient across a shared edge, Powell-Sabin for quadratics, and Catmull-Rom
-# splines for paths, where a vertex's derivative comes from its neighbours ---
-# are recognized by name and rejected with NotImplementedError, so the API is in
-# place for them.
+# the corners' data and no more. The schemes that go further are built too ---
+# Clough-Tocher and Powell-Sabin for triangles, and Catmull-Rom for paths ---
+# and are selected by ``_element_fit`` where the geometry supports them.

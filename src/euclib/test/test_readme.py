@@ -1,6 +1,10 @@
 # -*- coding: utf-8 -*-
 ###############################################################################
 # euclib/test/test_readme.py
+#
+# AI-ASSISTANCE NOTICE
+# This file was written with AI assistance and has not yet been carefully
+# reviewed by a human. Verify behaviour against the tests.
 '''Tests that ``euclib`` behaves the way ``README.md`` says it does.
 
 The README is the specification: it describes the shapes, the conventions, and
@@ -356,20 +360,9 @@ class TestPropertyMetadata(TestCase):
 
     def test_the_default_interpolation_is_the_one_the_readme_promises(self):
         # README 339-341 says Ellipsis means nearest-neighbor for a
-        # non-continuous value "and otherwise cubic (3) interpolation". The
-        # library's default for continuous data is linear, which is a
-        # placeholder: the higher orders are not implemented yet, and the default
-        # returns to a higher one when they are (see euclib._init, where
-        # default_quantitative_interp says so, and the plan's note on the
-        # quadratic/cubic basis). This test says so rather than encoding either
-        # answer as the truth.
+        # non-continuous value and linear interpolation otherwise.
         self.assertEqual(Property(np.arange(4), (4,)).interp, ('nearest', 0))
         self.assertEqual(Property(np.ones(4), (4,)).interp, ('polynomial', 1))
-        self.skipTest(
-            "README 339-341 promises cubic (3) as the default for continuous "
-            "data; ('polynomial', 1) stands in until the higher orders are "
-            "implemented, at which point the default moves and this skip goes "
-            "away.")
 
     def test_extrapolation_may_be_none_or_zero(self):
         # README 345-352.

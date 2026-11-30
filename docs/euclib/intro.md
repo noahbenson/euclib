@@ -1,5 +1,15 @@
 # `euclib`: Data in 2D and 3D Euclidean Space
 
+:::{admonition} Warning: This page was written with AI assistance.
+:class: warning
+
+This page was written using AI assistance and has not yet been carefully
+reviewed by a human. Its code runs and its claims are checked against the test
+suite, but a person has not read it end to end. Treat it as an unreviewed draft:
+verify the behaviour you depend on against the API reference and the tests, and
+report anything that looks wrong.
+:::
+
 `euclib` is a Python library for tracking data associated with 2D and 3D
 Euclidean geometric space. It represents points, line segments and curves,
 triangle meshes and surfaces, tetrahedral meshes and volumes, prism meshes,

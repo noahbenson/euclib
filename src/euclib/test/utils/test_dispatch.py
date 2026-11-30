@@ -1,6 +1,10 @@
 # -*- coding: utf-8 -*-
 ###############################################################################
 # euclib/test/utils/test_dispatch.py
+#
+# AI-ASSISTANCE NOTICE
+# This file was written with AI assistance and has not yet been carefully
+# reviewed by a human. Verify behaviour against the tests.
 '''Tests for the kernel registry and its gate in ``euclib.utils._dispatch``.
 
 These tests do not measure the C kernels against the pure-Python ones; that is
