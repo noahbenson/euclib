@@ -19,9 +19,9 @@ from numpy import (allclose, array, arange, array_equal, asarray,
 
 import immlib.math as im
 
-from euclib.utils import (closest_simplex, face_weights, is_pointdata,
+from euclib.utils import (closest_simplex, face_weights,
                           tetrahedron_box_intersection, simplex_measures,
-                          unique_columns, unique_coords)
+                          unique_columns)
 from numpy.random import default_rng
 
 from euclib._init import checktorch
@@ -35,50 +35,6 @@ def mag(one, /):
 
 
 # Tests ######################################################################
-
-class TestIsPointdata(TestCase):
-    '''Tests for the ``is_pointdata`` predicate.'''
-
-    def test_accepts_coordinate_matrices(self):
-        self.assertTrue(is_pointdata(zeros((2, 5))))
-        self.assertTrue(is_pointdata(zeros((3, 5))))
-        # A single-coordinate 1xN payload is permitted for point clouds.
-        self.assertTrue(is_pointdata(zeros((1, 5))))
-
-    def test_rejects_non_arrays(self):
-        self.assertFalse(is_pointdata([1, 2, 3]))
-        self.assertFalse(is_pointdata('xyz'))
-        self.assertFalse(is_pointdata(None))
-        self.assertFalse(is_pointdata({}))
-
-    def test_honors_dims(self):
-        self.assertTrue(is_pointdata(zeros((2, 5)), dims=(2,)))
-        self.assertFalse(is_pointdata(zeros((2, 5)), dims=(3,)))
-
-    def test_honors_ndim(self):
-        self.assertFalse(is_pointdata(zeros((2, 5, 4)), ndim=(1, 2)))
-        self.assertTrue(is_pointdata(zeros((2, 5, 4)), ndim=(2, 3)))
-        # A bare vector has no spatial dimension to speak of.
-        self.assertFalse(is_pointdata(zeros(5)))
-
-    def test_honors_shape(self):
-        self.assertTrue(is_pointdata(zeros((2, 5)), shape=(5,)))
-        self.assertFalse(is_pointdata(zeros((2, 5)), shape=(6,)))
-        self.assertTrue(is_pointdata(zeros((3, 4, 5)), shape=(4, 5),
-                                     ndim=(1, 2, 3)))
-
-    def test_honors_dtype(self):
-        self.assertTrue(is_pointdata(zeros((2, 5)), dtype=float64))
-        self.assertFalse(is_pointdata(ones((2, 5), dtype=int64),
-                                      dtype=float64))
-        self.assertTrue(is_pointdata(ones((2, 5), dtype=int64)))
-
-    @skipUnless(checktorch() is not None, 'torch is not installed')
-    def test_accepts_tensors(self):
-        torch = checktorch()
-        self.assertTrue(is_pointdata(torch.zeros((2, 5))))
-        self.assertFalse(is_pointdata(torch.zeros((2, 5)), dims=(3,)))
-
 
 class TestUniqueColumns(TestCase):
     '''Tests for the ``unique_columns`` kernel.'''
@@ -124,43 +80,6 @@ class TestUniqueColumns(TestCase):
     def test_rejects_bad_input(self):
         with self.assertRaises(ValueError):
             unique_columns(array([1, 2, 3]))
-
-
-class TestUniqueCoords(TestCase):
-    '''Tests for the ``unique_coords`` kernel.'''
-
-    def test_numpy_deduplicates_columns(self):
-        coords = array([[0., 1., 0.],
-                        [0., 0., 0.]])
-        res = unique_coords(coords)
-        self.assertEqual(res.tolist(), [[0., 1.],
-                                        [0., 0.]])
-
-    def test_numpy_return_index(self):
-        coords = array([[0., 1., 0.],
-                        [0., 0., 0.]])
-        (uniq, index) = unique_coords(coords, return_index=True)
-        self.assertEqual(uniq.tolist(), [[0., 1.], [0., 0.]])
-        self.assertEqual(index.tolist(), [0, 1])
-
-    def test_numpy_return_inverse(self):
-        coords = array([[0., 1., 0.],
-                        [0., 0., 0.]])
-        (uniq, inverse) = unique_coords(coords, return_inverse=True)
-        self.assertEqual(uniq[:, inverse].tolist(), coords.tolist())
-
-    def test_rejects_bad_input(self):
-        with self.assertRaises(ValueError):
-            unique_coords(array([1., 2., 3.]))
-
-    @skipUnless(checktorch() is not None, 'torch is not installed')
-    def test_tensor_round_trip(self):
-        torch = checktorch()
-        coords = torch.tensor([[0., 1., 0.],
-                               [0., 0., 0.]])
-        res = unique_coords(coords)
-        self.assertIsInstance(res, torch.Tensor)
-        self.assertEqual(res.tolist(), [[0., 1.], [0., 0.]])
 
 
 class TestSimplexMeasures(TestCase):

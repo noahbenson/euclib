@@ -37,47 +37,6 @@ from .._init import checktorch
 
 # Predicates #################################################################
 
-def is_pointdata(x, /, dims=(1, 2, 3), *, shape=None, ndim=(1, 2), dtype=None):
-    '''Determines whether ``x`` is a valid array of point or coordinate data.
-
-    A valid coordinate payload is a numeric array-like --- a NumPy array, a
-    PyTorch tensor, a SciPy sparse array, or a ``pint`` quantity with one of
-    those as its magnitude --- that has a dimensionality in ``ndim`` and whose
-    leading ("channel") dimension is one of ``dims``. ``immlib.is_numeric``
-    performs the type, dtype, and dimensionality checks.
-
-    Parameters
-    ----------
-    x : object
-        The object to test.
-    dims : sequence of int, optional
-        The permitted sizes of the leading channel dimension. The default is
-        ``(1, 2, 3)``.
-    shape : tuple or None, optional
-        When provided, the trailing spatial dimensions of ``x`` must match this
-        shape exactly. The default, ``None``, permits any trailing shape.
-    ndim : int or sequence of int, optional
-        The permitted total numbers of dimensions. The default is ``(1, 2)``.
-    dtype : dtype-like or None, optional
-        When provided, ``x``'s dtype must match this value (or one of its
-        values, if a tuple is given). The default, ``None``, permits any
-        numeric dtype.
-
-    Returns
-    -------
-    bool
-        ``True`` if ``x`` is valid coordinate data and ``False`` otherwise.
-    '''
-    if not is_numeric(x, dtype=dtype, ndim=ndim, sparse=False):
-        return False
-    xshape = tuple(x.shape)
-    if len(xshape) < 1 or xshape[0] not in dims:
-        return False
-    if shape is not None and xshape[1:] != tuple(shape):
-        return False
-    return True
-
-
 # Backend Conversion ########################################################
 
 def _as_numpy(x, /):
@@ -344,42 +303,6 @@ def project_onto_face_paired(face, query):
     d2 = (diff * diff).sum(axis=0)
     inside = (weight >= -_TOLERANCE).all(axis=0)
     return (weight, inside, d2)
-
-
-def barycentric_coords(coords, indices, query):
-    '''Computes the barycentric coordinates of query positions on simplices.
-
-    The coordinates are obtained by least squares: the query position, relative
-    to the simplex's first corner, is regressed onto the simplex's edges. The
-    regression is exact when the simplex spans the space the query lives in ---
-    the usual case for a triangle mesh in 2-D and a tetrahedral mesh in 3-D ---
-    and is the projection of the query onto the simplex's affine hull
-    otherwise. A position inside a simplex has barycentric coordinates that are
-    all non-negative and sum to one; a position outside has at least one
-    negative coordinate.
-
-    Parameters
-    ----------
-    coords : numpy.ndarray
-        A ``(D, N)`` matrix of coordinates.
-    indices : array-like
-        A ``(K+1, M)`` integer matrix of simplex corners.
-    query : numpy.ndarray
-        A ``(D, Q)`` matrix of query positions.
-
-    Returns
-    -------
-    weights : numpy.ndarray
-        A ``(K+1, M, Q)`` array of barycentric coordinates.
-    '''
-    coords = _as_numpy(coords)
-    indices = asarray(indices)
-    if indices.ndim != 2 or indices.shape[0] < 2:
-        raise ValueError(
-            "indices must be a (K+1, M) matrix with K at least 1; found shape"
-            f" {indices.shape}")
-    (weight, _, _) = project_onto_face(coords[:, indices], query)
-    return weight
 
 
 def simplex_points(coords, indices, index, weight):
@@ -1906,54 +1829,6 @@ def split_cells(centers, bounds):
     return (upper * powers).sum(axis=0)
 
 
-def octree_split(centers, bounds):
-    '''Places points in the octants of a box's bisection.
-
-    Equivalent to ``split_cells``, with a name that says which of the two
-    subdivision structures it belongs to and a check that the space really is
-    three-dimensional.
-
-    Parameters
-    ----------
-    centers : numpy.ndarray
-        A ``(3, M)`` matrix of points.
-    bounds : numpy.ndarray
-        The ``(3, 2)`` box being subdivided.
-
-    Returns
-    -------
-    cells : numpy.ndarray
-        A length-``M`` vector of octant indices, 0 through 7.
-    '''
-    if _as_numpy(centers).shape[0] != 3:
-        raise ValueError("an octree subdivides three-dimensional space")
-    return split_cells(centers, bounds)
-
-
-def quadtree_split(centers, bounds):
-    '''Places points in the quadrants of a box's bisection.
-
-    Equivalent to ``split_cells``, with a name that says which of the two
-    subdivision structures it belongs to and a check that the space really is
-    two-dimensional.
-
-    Parameters
-    ----------
-    centers : numpy.ndarray
-        A ``(2, M)`` matrix of points.
-    bounds : numpy.ndarray
-        The ``(2, 2)`` box being subdivided.
-
-    Returns
-    -------
-    cells : numpy.ndarray
-        A length-``M`` vector of quadrant indices, 0 through 3.
-    '''
-    if _as_numpy(centers).shape[0] != 2:
-        raise ValueError("a quadtree subdivides two-dimensional space")
-    return split_cells(centers, bounds)
-
-
 # Simplices ##################################################################
 
 def unique_columns(mat):
@@ -1987,45 +1862,3 @@ def unique_columns(mat):
     return unique(sort(mat, axis=0).T, axis=0).T
 
 
-def unique_coords(coords, return_index=False, return_inverse=False):
-    '''Returns the unique columns of a coordinate matrix.
-
-    Parameters
-    ----------
-    coords : numpy.ndarray or torch.Tensor
-        A coordinate matrix of shape ``(D, N)``.
-    return_index : bool, optional
-        Whether to also return the indices of ``coords`` that yield the unique
-        columns. The default is ``False``.
-    return_inverse : bool, optional
-        Whether to also return the indices that reconstruct ``coords`` from the
-        unique columns. The default is ``False``.
-
-    Returns
-    -------
-    unique : numpy.ndarray or torch.Tensor
-        The unique columns of ``coords``.
-    index : numpy.ndarray or torch.Tensor, optional
-        The indices of the first occurrences of the unique columns; returned
-        only when ``return_index`` is ``True``.
-    inverse : numpy.ndarray or torch.Tensor, optional
-        The indices reconstructing ``coords``; returned only when
-        ``return_inverse`` is ``True``.
-    '''
-    t = checktorch()
-    is_tensor = t is not None and isinstance(coords, t.Tensor)
-    if is_tensor:
-        dev = coords.device
-        x = asarray(coords.detach().cpu())
-    else:
-        x = asarray(coords)
-    if x.ndim != 2:
-        raise ValueError(
-            f"expected a 2-dimensional coordinate matrix, found {x.ndim}D")
-    res = unique(x, axis=1,
-                 return_index=return_index, return_inverse=return_inverse)
-    if not isinstance(res, tuple):
-        res = (res,)
-    if is_tensor:
-        res = tuple(t.from_numpy(r).to(dev) for r in res)
-    return res[0] if len(res) == 1 else res

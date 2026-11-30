@@ -20,7 +20,7 @@ from numpy import (
     maximum, meshgrid, ones, sqrt, stack, zeros)
 
 from euclib.utils import (
-    SpatialTree, bounds_of, octree_split, quadtree_split, simplex_boxes,
+    SpatialTree, bounds_of, simplex_boxes,
     split_cells)
 from euclib.utils import closest_simplex
 
@@ -82,22 +82,6 @@ class TestSubdivision(TestCase):
         bounds = zeros((3, 2)) + [[0., 1.]]
         points = array([[0.1, 0.9], [0.1, 0.9], [0.9, 0.1]])
         self.assertEqual(split_cells(points, bounds).tolist(), [4, 3])
-
-    def test_the_named_splits_agree_with_the_general_one(self):
-        bounds2 = zeros((2, 2)) + [[0., 1.]]
-        bounds3 = zeros((3, 2)) + [[0., 1.]]
-        points = array([[0.1, 0.9], [0.2, 0.8]])
-        self.assertEqual(quadtree_split(points, bounds2).tolist(),
-                         split_cells(points, bounds2).tolist())
-        points3 = concatenate([points, [[0.3, 0.7]]], axis=0)
-        self.assertEqual(octree_split(points3, bounds3).tolist(),
-                         split_cells(points3, bounds3).tolist())
-
-    def test_the_named_splits_check_their_dimensions(self):
-        with self.assertRaises(ValueError):
-            octree_split(zeros((2, 4)), zeros((2, 2)))
-        with self.assertRaises(ValueError):
-            quadtree_split(zeros((3, 4)), zeros((3, 2)))
 
     def test_a_split_checks_that_points_and_box_agree(self):
         with self.assertRaises(ValueError):

@@ -77,10 +77,10 @@ c_spatial = _c_spatial if using_c_extension else None
 # chooses between that and the C extension per call. The rest of the library
 # imports its kernels from here and never has to know which backend is active.
 from ._pycore import (  # noqa: E402
-    is_pointdata, unique_columns, unique_coords, simplex_measures,
-    bounds_of, simplex_boxes, octree_split, quadtree_split,
+    unique_columns, simplex_measures,
+    bounds_of, simplex_boxes,
     nearest_vertices, project_onto_face, face_weights, closest_simplex,
-    closest_prism, refine_prism, prism_residual, barycentric_coords,
+    closest_prism, refine_prism, prism_residual,
     cross3, closest_segment_params,
     segments_intersect, barycentric_in_triangle,
     segments_triangles_intersect, triangles_segments_intersect,

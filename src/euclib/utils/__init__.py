@@ -22,11 +22,9 @@ from __future__ import annotations
 from ._core import (
     using_c_extension,
     backend_error,
-    is_pointdata,
     unique_columns,
-    unique_coords,
     simplex_measures,
-    bounds_of, simplex_boxes, split_cells, octree_split, quadtree_split,
+    bounds_of, simplex_boxes, split_cells,
     nearest_vertices,
     project_onto_face,
     closest_simplex,

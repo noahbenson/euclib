@@ -9,9 +9,9 @@
 
 A quadtree or an octree answers "which of these things is near this position?"
 without examining all of them, by halving space repeatedly and remembering which
-half each thing fell into. The subdivision itself is a kernel ---
-``split_cells``, and its named wrappers ``quadtree_split`` and
-``octree_split`` --- so that a C implementation can take it over; this module is
+half each thing fell into. The subdivision itself is the kernel
+``split_cells`` --- one kernel for any dimension, rather than named quadtree and
+octree wrappers --- so that a C implementation can take it over; this module is
 the structure that uses it.
 
 Two details make the structure useful for the searches in this library, which
