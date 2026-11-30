@@ -47,10 +47,8 @@ named by the same three numbers on any triangle.
 from __future__ import annotations
 
 import immlib.math as im
-from immlib import quant
 from ._shared import neighbours_of, zeros_of as _zeros_of
-from numpy import (
-    arange, argmin, array, asarray, einsum, eye, linalg, stack, zeros)
+from numpy import argmin, array, asarray, einsum, stack, zeros
 
 # The split ##################################################################
 

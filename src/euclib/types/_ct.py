@@ -48,7 +48,7 @@ from math import factorial
 
 import immlib.math as im
 from ._shared import neighbours_of, zeros_of as _zeros_of
-from immlib import quant, to_array
+from immlib import to_array
 from numpy import (
     argmin, array, arange, asarray, broadcast_to, concatenate, einsum,
     empty, eye, linalg, ones, pad, stack, where, zeros)

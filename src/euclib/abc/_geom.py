@@ -958,7 +958,7 @@ class Geometry(MetaObject, metaclass=plantypeABC):
         return (centres * measures[None, :]).sum(axis=1) / total
 
     @calc('inertia')
-    def proc_inertia(coords, topo):
+    def proc_inertia(coords, topo, centroid):
         '''The inertia tensor about the centroid, for unit density.
 
         ``I = tr(M) 1 - M`` where ``M`` is the second moment of the elements
@@ -978,15 +978,13 @@ class Geometry(MetaObject, metaclass=plantypeABC):
                 " not a sum over elements; a grid's cells are boxes and its"
                 " inertia is a separate computation")
         from numpy import asarray, eye, zeros
-        from ..utils import simplex_measures
         coords = asarray(coords)
         indices = topo.indices
         dim = coords.shape[0]
         (moment, total) = _second_moment(coords, indices)
         if total == 0.0:
             return zeros((dim, dim))
-        centre = (coords[:, indices].mean(axis=1) * asarray(
-            simplex_measures(coords, indices))[None, :]).sum(axis=1) / total
+        centre = asarray(centroid)
         shifted = moment - total * centre[:, None] @ centre[None, :]
         return eye(dim) * shifted.trace() - shifted
 
