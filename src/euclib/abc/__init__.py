@@ -71,7 +71,7 @@ __all__ = (
     'LocMixin', 'make_loc', 'is_loc', 'check_simplex_loc',
     'normalize_indices',
     'is_topology', 'is_simplex_topology',
-    'normalize_backend', 'normalize_metadata',
+    'normalize_metadata',
     'Geometry', 'SimplexGeometry',
     'is_geometry', 'is_simplex_geometry',
     'normalize_properties', 'split_property_name',

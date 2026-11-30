@@ -974,46 +974,6 @@ def point_triangle_distance(point, triangle, /):
     return float(((point - nearest) ** 2).sum() ** 0.5)
 
 
-def triangles_separation(first, second, /):
-    '''The smallest distance between two triangles.
-
-    Two convex sets are closest either at a vertex of one against the other, or
-    along an edge of each. Two triangles that *cross* are zero apart, and the
-    edge pairs find that too: the segment they share ends where an edge of one
-    meets an edge of the other, so some pair of edges crosses.
-
-    Parameters
-    ----------
-    first, second : numpy.ndarray
-        ``(D, 3)`` matrices: each triangle's three corners.
-
-    Returns
-    -------
-    float
-        The smallest distance. Zero when the triangles meet.
-    '''
-    a = _as_numpy(first)
-    b = _as_numpy(second)
-    best = float('inf')
-    for i in range(3):
-        best = min(best, point_triangle_distance(a[:, i], b))
-        best = min(best, point_triangle_distance(b[:, i], a))
-    # A crossing need not be an edge-edge one: the segment two triangles share
-    # can end on one triangle's edge and in the other's interior, so each edge
-    # is also asked whether it passes through the other triangle.
-    for (u, v) in ((0, 1), (1, 2), (2, 0)):
-        if (_segment_meets_triangle(a[:, u], a[:, v], b)
-                or _segment_meets_triangle(b[:, u], b[:, v], a)):
-            return 0.0
-    for (u, v) in ((0, 1), (1, 2), (2, 0)):
-        for (s, t) in ((0, 1), (1, 2), (2, 0)):
-            (ta, tb) = closest_segment_params(
-                a[:, u:u + 1], a[:, v:v + 1], b[:, s:s + 1], b[:, t:t + 1])
-            one = a[:, u] + float(ta[0]) * (a[:, v] - a[:, u])
-            two = b[:, s] + float(tb[0]) * (b[:, t] - b[:, s])
-            best = min(best, float(((one - two) ** 2).sum() ** 0.5))
-    return best
-
 
 def segments_intersect(a0, a1, b0, b1, tolerance=0.0):
     '''Finds where each pair of segments meets.

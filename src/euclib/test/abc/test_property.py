@@ -348,12 +348,6 @@ class TestProperty(TestCase):
         self.assertEqual(carried.properties['f'].vartype, 'qualitative')
         self.assertEqual(carried.properties['f'].interp, ('nearest', 0))
 
-    def test_subprop(self):
-        p = Property(zeros((2, 5)), (5,), interp=1)
-        q = p.subprop((5,))
-        self.assertEqual(q.spatial_shape, (5,))
-        self.assertEqual(q.interp, ('polynomial', 1))
-
     def test_getitem_returns_raw_values(self):
         v = array([[1., 2., 3.], [4., 5., 6.]])
         p = Property(v, (3,))
@@ -518,6 +512,12 @@ class TestDeferredValues(TestCase):
         self.assertEqual(read, [])
         p.valid
         self.assertEqual(read, [True], "valid did not read the value")
+
+    def test_a_deferred_value_reports_its_shape(self):
+        (value, _read) = self._counting(zeros((2, 4)))
+        p = Property(value, (4,))
+        self.assertEqual(p.channel_shape, (2,))
+        self.assertEqual(p.shape, (2, 4))
 
     def test_a_deferred_value_survives_withprop(self):
         from numpy import stack

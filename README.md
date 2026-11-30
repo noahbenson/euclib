@@ -5,7 +5,7 @@
 > the test suite, but treat it as an unreviewed draft.
 
 A Python library for tracking data associated with 2D or 3D Euclidean
-geoemetric space. Tools for representing images, meshes, and models are
+geometric space. Tools for representing images, meshes, and models are
 included.
 
 
@@ -74,7 +74,7 @@ the intersection of another tetrahedron with a voxel. These functions are
 implemented in C only when a performant alternative using NumPy/PyTorch could
 not be found.
 
-`euclid` heavily leans into immutable paradigms using the `immlib` library
+`euclib` heavily leans into immutable paradigms using the `immlib` library
 ([docs](https://noahbenson.github.io/immlib/); [GitHub:
 `noahbenson/immlib`](https://github.com/noahbenson/immlib)), specifically
 `plan`s, `plandict`s, and `planobject`s. In alignment with this paradigm, it
@@ -82,9 +82,9 @@ does not allow the modification of its own types, but notably `immlib` allows
 its plan-based types to create new transient copies that can be modified
 in-place. These transients are thread-safe only so long as they are
 thread-local, but the persistent objects are of course thread-safe universally
-because they cannot be updated. Operations on `euclid` objects must typically
+because they cannot be updated. Operations on `euclib` objects must typically
 done by efficiently making a copy of the object. For example, if you want to
-warm a triangle mesh into a new arrangement, you would need to make a copy of
+warp a triangle mesh into a new arrangement, you would need to make a copy of
 the mesh that uses a new coordinate matrix.
 
 
@@ -117,7 +117,7 @@ three numbers: the index of the triangle and the first two barycentric
 coordinates within it.
 
 Because local coordinates do not all have the same structure, there is no
-single representation of local coordinates. Throughout the `euclid` library,
+single representation of local coordinates. Throughout the `euclib` library,
 functions that expect local coordinates use the parameter name `locs` while
 functions that expect global coordinates use the parameter name `coords`.
 
@@ -140,32 +140,32 @@ transformations of the same topology.
 ### Simplex-based Geometric Objects
 
 All simplex-based geometric objects inherit from the abstract class
-`euclid.abc.SimplexGeometry`, which enforces a relationship with the
-`euclid.abc.SimplexTopology` class. The `SimplexTopology` class is described in
+`euclib.abc.SimplexGeometry`, which enforces a relationship with the
+`euclib.abc.SimplexTopology` class. The `SimplexTopology` class is described in
 greater detail below, but it contains information about how simplices are
 connected to each other (i.e., the connection or corner matrices).
 
-There are four fundamental simplex-based geometries in `euclid`:
-1. **Vertices** (0-dimensional simplices) can be a singe point or a cloud of
+There are four fundamental simplex-based geometries in `euclib`:
+1. **Vertices** (0-dimensional simplices) can be a single point or a cloud of
    points. Each point can be given a property value (for example, the
    `'temperature'` measured at each point). The simplex matrix for vertices is
    just a `1 x N` matrix of coordinate indices. Vertices use the
-   `euclib.VertexGeometry` and `eublib.VertexTopology` types.
+   `euclib.VertexSet` and `euclib.VertexTopology` types.
 2. **Segments** (1-dimensional simplex) can be individual line segments or
    collections or paths of such segments. Segments can have properties like
    `'length'` or `'spring_constant'`. The simplex matrix for segments is a `2 x
    N` matrix of start and end coordinates for each segment. Segments use the
-   `euclib.SegGeometry` and `euclib.SegTopology` types.
+   `euclib.SegPath` and `euclib.SegTopology` types.
 3. **Triangles** (2-dimensional simplex) can be individual triangles or
    collections (meshes) of such triangles. Triangles can have properties like
    `'surface_area'`. The simplex matrix for each triangles object is a `3 x N`
-   matrix of the triangle corners. Triangles use the `euclib.TriGeometry`
+   matrix of the triangle corners. Triangles use the `euclib.TriMesh`
    and `euclib.TriTopology` types.
 4. **Tetrahedra** (3-dimensional simplex; 3D spaces only) can be individual
    tetrahedrons or collections of such tetrahedra. Tetrahedra can have
    properties like `'volume'`. The simplex matrix for each tetrahedron object
    is a `4 x N` matrix of the tatrahedral corners. Tetrahedra use the
-   `euclib.TetGeometry` and `euclib.TetTopology` types.
+   `euclib.TetMesh` and `euclib.TetTopology` types.
 
 ### Grid-based Geometric Objects
 
@@ -191,7 +191,7 @@ interpolation of a grid's properties, and `voxel_intersections`.
 
 The `euclib.GridTopology` type stores grid topological information,
 specifically the shape of the represented image matrix. The
-`euclib.GridGeometry` type stores a `GridTopology` object for its `topo` field
+`euclib.Grid` type stores a `GridTopology` object for its `topo` field
 and an `affine` transformation that describes how image indices are translated
 into global Euclidean Cartesian coordinates: one index to the center of the cell
 it numbers, as described above.
@@ -265,7 +265,7 @@ triangle mesh sheet embedded in 3D whose triangle coordinates are actually line
 segments instead of points in space. For example, if a prism mesh represented a
 sheet of metal 10 cm thick in a finite element simulation, the `'temperature'`
 might be very different on either side of the prisms, and the user might want
-to simulate how the temperature propogates across the sheet at a resolution of
+to simulate how the temperature propagates across the sheet at a resolution of
 mm. The temperature can be specified as a matrix of temperature values with a
 shape of `(100, N)`; the `100` indicating the elevation dimension. If the
 specific elevations need to be specified (i.e., they are not just evenly spaced
@@ -336,7 +336,7 @@ function, when called on a simplex object, and can specify a few things:
    itself. Interpolation is used when, for example, a user requests the value
    of a vertex property at a position within one of the triangles of a triangle
    mesh. The value can be interpolated using nearest neighbor, linear,
-   quadratic, or cubic inteprolation, or the property could be considered
+   quadratic, or cubic interpolation, or the property could be considered
    uninterpolable, meaning an interpolation would give an `NA` result. The
    values `None`, `0`, `1`, `2`, and `3` stand for no interpolation, then
    nearest-neighbor, linear, quadratic, and cubic interpolation respectively.

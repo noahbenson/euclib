@@ -1158,15 +1158,6 @@ class Property(planobject):
             The full shape of the value.
         '''
         return _value_shape(value, spatial_shape)
-        if n > len(sh) or sh[len(sh) - n:] != tuple(spatial_shape):
-            raise ValueError(
-                f"value shape {sh} does not end with spatial shape"
-                f" {tuple(spatial_shape)}")
-        if isinstance(value, lazy):
-            # A value that has not been produced has no shape to check, so both
-            # the shape and the check wait until it does.
-            return lazy(_value_shape, value, spatial_shape)
-        return _value_shape(value, spatial_shape)
 
     @calc('valid')
     def proc_valid(backend, dtype, value, vartype, interp,
@@ -1274,30 +1265,6 @@ class Property(planobject):
             updates[k] = v
         res = self.copy(**updates)
         return self if res == self else res
-
-    def subprop(self, spatial_shape, /):
-        '''Returns a copy of the property with a different spatial shape.
-
-        This is used when a property is re-expressed over a different set of
-        spatial positions, for example when a coordinate property is restricted
-        to a mesh's active vertices.
-
-        Parameters
-        ----------
-        spatial_shape : tuple of int
-            The new spatial shape. The value's trailing dimensions are
-            re-interpreted accordingly.
-
-        Returns
-        -------
-        Property
-            The re-shaped property.
-        '''
-        return Property(
-            value=self.value, spatial_shape=spatial_shape, backend=self.backend,
-            vartype=self.vartype, interp=self.interp, extrap=self.extrap,
-            border=self.border, dtype=self.dtype, mask=self.mask, null=self.null,
-            detach=self.detach)
 
     def __getitem__(self, index):
         '''Returns the value indexed along its spatial dimensions.

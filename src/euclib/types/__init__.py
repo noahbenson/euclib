@@ -29,7 +29,7 @@ __all__ = (
     # from euclib.types._topo
     'VertexLoc', 'SegLoc', 'TriLoc', 'TetLoc',
     'PrismLoc',
-    'GridLoc1', 'GridLoc2', 'GridLoc3', 'GRID_LOCS',
+    'GridLoc1', 'GridLoc2', 'GridLoc3',
     'VertexTopology', 'SegTopology', 'TriTopology', 'TetTopology',
     'PrismTopology', 'GridTopology',
     # from euclib.types._geom

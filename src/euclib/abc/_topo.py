@@ -301,21 +301,6 @@ class Topology(MetaObject, metaclass=plantypeABC):
             The local coordinate, canonicalized.
         '''
 
-    def local_shape(self, count, /):
-        '''The shape of a local coordinate array for ``count`` positions.
-
-        Parameters
-        ----------
-        count : int
-            The number of positions.
-
-        Returns
-        -------
-        tuple of int
-            ``(local_dim, count)``.
-        '''
-        return (self.local_dim, int(count))
-
     #: Names of plan inputs that identify a topology but do not take part in
     #: equality. Subclasses list every name they exclude, since an assignment
     #: replaces this rather than adding to it. Metadata is excluded because it

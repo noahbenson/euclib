@@ -327,9 +327,3 @@ def _move_back(values, axis, ndim, /):
     order = tuple(int(x) for x in
                   argsort([x for x in range(ndim) if x != axis] + [axis]))
     return im.mag(im.permute(values, order))
-
-
-# Exports ####################################################################
-
-__all__ = ('bspline2', 'bspline3', 'BASES', 'MARGIN', 'prefilter',
-           'lanczos', 'lanczos2', 'lanczos3')

@@ -76,7 +76,7 @@ is more. Each call returns a new `Property`; the mesh it came from is untouched.
 
 ```{code-cell}
 for loglambda in (-2, 0, 2):
-    smoothed = el.ops.smooth(held, 'b', loglambda=loglambda)
+    smoothed = el.smooth(held, 'b', loglambda=loglambda)
     inside = np.asarray(smoothed.value)[[5, 6, 9, 10]]
     print(f'loglambda {loglambda:+d}: the interior reads {inside.round(3)}')
 ```
@@ -90,7 +90,7 @@ By default boundary vertices keep their values, which is what makes the rim the
 fixed condition the diffusion runs against.
 
 ```{code-cell}
-smoothed = np.asarray(el.ops.smooth(held, 'b').value)
+smoothed = np.asarray(el.smooth(held, 'b').value)
 rim = np.ones(len(bump), dtype=bool)
 rim[[5, 6, 9, 10]] = False
 print('the rim is unchanged :', np.allclose(smoothed[rim], bump[rim]))
@@ -102,7 +102,7 @@ With `fixboundary=False` the rim vertices are smoothed along their interior
 edges too, so the whole field relaxes.
 
 ```{code-cell}
-free = np.asarray(el.ops.smooth(held, 'b', fixboundary=False).value)
+free = np.asarray(el.smooth(held, 'b', fixboundary=False).value)
 print('rim, held :', smoothed[rim].round(3)[:4], '...')
 print('rim, free :', free[rim].round(3)[:4], '...')
 ```
@@ -118,9 +118,9 @@ centre's contributes little however near it is.
 step = np.zeros((5, 5, 5))
 step[2:] = 10.0
 image = el.grid((5, 5, 5), np.eye(4)).withprop('s', step)
-blurred = np.asarray(el.ops.smooth(image, 's', kernel='gaussian',
+blurred = np.asarray(el.smooth(image, 's', kernel='gaussian',
                                    sigma=1.0).value)
-kept = np.asarray(el.ops.smooth(image, 's', kernel='bilateral', sigma=1.0,
+kept = np.asarray(el.smooth(image, 's', kernel='bilateral', sigma=1.0,
                                 rangesigma=0.5).value)
 print('gaussian  across the step:', blurred[:, 2, 2].round(3))
 print('bilateral across the step:', kept[:, 2, 2].round(3))

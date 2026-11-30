@@ -1328,4 +1328,5 @@ def mesh_intersections(first, second, /, tolerance=None):
 
 __all__ = ('path_crossings', 'path_intersections', 'contains', 'tolerance_of',
            'voxel_intersections', 'voxel_surface_intersections',
-           'voxel_segment_intersections', 'integrate', 'mesh_intersections')
+           'voxel_segment_intersections', 'integrate', 'mesh_intersections',
+           'ray_crossings')

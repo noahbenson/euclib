@@ -80,10 +80,11 @@ from .types import (
 # (``sample``, ``transfer``) stay in ``euclib.ops``.
 from .ops import (
     boolean_difference, boolean_intersection, boolean_union, clip, contains,
-    convex_hull, distance, fit_line, fit_plane, geodesic, mesh_intersections,
+    convex_hull, distance, fit_line, fit_plane, geodesic, integrate,
+    mesh_intersections,
     merge_colinear, minimum_volume_bounding_box, nearest,
     oriented_bounding_box, path_crossings, path_intersections, principal_axes,
-    rasterize, section, separation, streamlines, subdivide,
+    rasterize, section, separation, smooth, streamlines, subdivide,
     voxel_intersections, voxel_surface_intersections)
 
 #: The public modules, shallowest first. A name that appears in more than one
@@ -179,9 +180,11 @@ __all__ = (
     # the operations, which remain in euclib.ops as well
     'boolean_union', 'boolean_intersection', 'boolean_difference', 'clip',
     'contains', 'convex_hull', 'distance', 'fit_line', 'fit_plane', 'geodesic',
-    'mesh_intersections', 'minimum_volume_bounding_box', 'nearest',
+    'integrate', 'mesh_intersections', 'minimum_volume_bounding_box',
+    'nearest',
     'oriented_bounding_box', 'path_crossings', 'path_intersections',
-    'principal_axes', 'rasterize', 'section', 'separation', 'streamlines',
+    'principal_axes', 'rasterize', 'section', 'separation', 'smooth',
+    'streamlines',
     'subdivide', 'merge_colinear', 'voxel_intersections',
     'voxel_surface_intersections')
 

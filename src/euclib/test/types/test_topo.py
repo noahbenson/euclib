@@ -52,10 +52,6 @@ class TestConcreteTopologies(TestCase):
                 with self.assertRaises(Exception):
                     cls([[0]] * bad)
 
-    def test_local_shape(self):
-        self.assertEqual(SegTopology([[0], [1]]).local_shape(7), (1, 7))
-        self.assertEqual(TriTopology([[0], [1], [2]]).local_shape(3), (2, 3))
-
     def test_all_are_simplex_topologies(self):
         topo = TriTopology([[0], [1], [2]])
         self.assertTrue(is_simplex_topology(topo))

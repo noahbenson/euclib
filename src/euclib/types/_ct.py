@@ -898,12 +898,6 @@ def edge_key(coords, i, j, /):
     return (i, j) if tuple(coords[:, i]) <= tuple(coords[:, j]) else (j, i)
 
 
-def across_of(coords, i, j, normal, /):
-    """The direction the derivative across an edge is taken along."""
-    (a, b) = edge_key(coords, i, j)
-    return turn(coords[:, b] - coords[:, a], normal)
-
-
 def _slope_column(corner, towards, /):
     """Which of a triangle's twelve numbers is the slope at one corner along
     the edge towards another: a value and then the two slopes per corner, the

@@ -74,7 +74,7 @@ lies in it. Summed over the grid, that is the mesh's volume — the cells far fr
 the cube contribute nothing.
 
 ```{code-cell}
-per_voxel = el.ops.integrate(solid, grid, 1)
+per_voxel = el.integrate(solid, grid, 1)
 print('the totals are shaped like the grid:', per_voxel.shape)
 print('the whole grid holds  :', float(np.sum(per_voxel)))
 print('...which is the volume:', float(np.sum(solid.volume)))
@@ -90,7 +90,7 @@ the mesh's volume times the field's mean.
 ```{code-cell}
 x = solid.withprop('x', np.asarray(solid.coords)[0],
                    interp=('polynomial', 1))
-total = float(np.sum(el.ops.integrate(x, grid, 'x')))
+total = float(np.sum(el.integrate(x, grid, 'x')))
 print('integral of x        :', total)
 print('volume times mean(x) :', float(np.sum(solid.volume)) * 0.5)
 ```
@@ -105,7 +105,7 @@ gradient = np.zeros((3, solid.coord_count))
 gradient[0] = 2 * coords[0]
 square = solid.withprop('sq', coords[0] ** 2, gradient=gradient,
                         interp=('polynomial', 2))
-print('integral of x^2      :', float(np.sum(el.ops.integrate(square, grid, 'sq'))))
+print('integral of x^2      :', float(np.sum(el.integrate(square, grid, 'sq'))))
 print('the cube is one unit :', 'the exact value is 1/3')
 ```
 
@@ -117,7 +117,7 @@ question — *how much of each voxel is *not* filled* is `emptyconst=1` minus th
 totals above.
 
 ```{code-cell}
-filled = el.ops.integrate(solid, grid, 1, emptyconst=1)
+filled = el.integrate(solid, grid, 1, emptyconst=1)
 print('every cell accounted for:', float(np.sum(filled)))
 print('...which is the cells    :', int(np.prod(grid.shape)))
 ```

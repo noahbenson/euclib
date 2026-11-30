@@ -86,7 +86,7 @@ GridLoc3 = make_loc(
     " along its three axes, `sx`, `sy`, and `sz`.")
 
 #: The grid local coordinate type for each supported number of dimensions.
-GRID_LOCS = {1: GridLoc1, 2: GridLoc2, 3: GridLoc3}
+_GRID_LOCS = {1: GridLoc1, 2: GridLoc2, 3: GridLoc3}
 
 
 # Topologies #################################################################
@@ -588,7 +588,7 @@ class GridTopology(Topology):
             The number of cells along each axis.
         '''
         sh = tuple(int(s) for s in shape)
-        if len(sh) not in GRID_LOCS:
+        if len(sh) not in _GRID_LOCS:
             raise ValueError(
                 f"a grid must have between 1 and 3 axes; found {len(sh)}")
         if any(s < 1 for s in sh):
@@ -623,7 +623,7 @@ class GridTopology(Topology):
     @property
     def Loc(self):
         '''The local coordinate type for this grid's number of dimensions.'''
-        return GRID_LOCS[len(self.shape)]
+        return _GRID_LOCS[len(self.shape)]
 
     def check_loc(self, locs, /):
         '''Coerces and validates a grid local coordinate.
@@ -665,4 +665,4 @@ __all__ = (
     'VertexLoc', 'SegLoc', 'TriLoc', 'TetLoc',
     'VertexTopology', 'SegTopology', 'TriTopology', 'TetTopology',
     'PrismLoc', 'PrismTopology',
-    'GridLoc1', 'GridLoc2', 'GridLoc3', 'GRID_LOCS', 'GridTopology')
+    'GridLoc1', 'GridLoc2', 'GridLoc3', 'GridTopology')

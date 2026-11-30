@@ -3213,8 +3213,6 @@ def _masked_grid(mask, drawn, /):
 
 # Exports ####################################################################
 
-__all__ = ('interpolate', 'to_loc', 'is_local_at', 'to_query')
-
 #
 # Quadratic and cubic interpolation
 # --------------------------------

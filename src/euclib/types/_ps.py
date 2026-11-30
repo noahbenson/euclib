@@ -521,11 +521,3 @@ def sub_weights(weights, centre, /):
         masked = im.where((pieces == k)[:, None], row, im.multiply(row, 0.0))
         picked = masked if picked is None else im.add(picked, masked)
     return (pieces, im.mag(picked))
-
-
-# Exports ####################################################################
-
-__all__ = ('VERTICES', 'PIECES', 'ORDINATES', 'WHERE', 'SLOTS', 'neighbours_of',
-           'centre_weights', 'basis', 'sub_weights', 'evaluate', 'bernstein',
-           'bernstein_gradient', 'evaluate_gradient', 'piece_map', 'split_places',
-           'bernstein_hessian', 'evaluate_hessian')

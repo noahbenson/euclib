@@ -646,7 +646,7 @@ class TestLocatingATensorPosition(TestCase):
         # The refinement is the only part that is re-run, so it is worth knowing
         # it converges from somewhere other than its own answer. Starting from a
         # point the search would never return, it reaches the same coordinates.
-        from euclib.utils import closest_prism, refine_prism
+        from euclib.utils._core import closest_prism, refine_prism
         mesh = self._mesh()
         (index, weight, height) = closest_prism(
             mesh.coords0, mesh.coords1, mesh.topo.indices, mesh.tetrahedra,

@@ -589,3 +589,8 @@ def smooth_bilateral(values, shape, /, sigma=1.0, rangesigma=1.0,
         total += weight_here * near
         weight += weight_here
     return total / weight
+
+
+# Exports ####################################################################
+
+__all__ = ('smooth',)

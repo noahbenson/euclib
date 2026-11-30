@@ -44,8 +44,8 @@ from ..abc import (
     Geometry, Property, SimplexGeometry, UNSET, as_coords, as_query, calc,
     check_coordinfo, split_property_name)
 from ..utils import (
-    face_weights, refine_prism,
-    closest_prism, closest_simplex, nearest_vertices, simplex_measures)
+    face_weights, closest_simplex, nearest_vertices, simplex_measures)
+from ..utils._core import closest_prism, refine_prism
 from ._topo import (
     GridTopology, PrismTopology, SegTopology, TetTopology, TriTopology,
     VertexTopology, prism_tetrahedra)

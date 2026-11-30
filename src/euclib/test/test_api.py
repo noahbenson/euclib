@@ -38,7 +38,7 @@ class TestNamespace(TestCase):
         for name in ('distance', 'separation', 'nearest', 'geodesic',
                      'contains', 'fit_line', 'fit_plane', 'convex_hull',
                      'boolean_union', 'boolean_intersection',
-                     'boolean_difference', 'clip', 'section',
+                     'boolean_difference', 'clip', 'section', 'integrate', 'smooth',
                      'principal_axes', 'oriented_bounding_box',
                      'minimum_volume_bounding_box',
                      'path_crossings', 'path_intersections',
