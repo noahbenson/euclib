@@ -62,7 +62,7 @@ from pcollections import lazy
 from immlib import to_array, to_tensor, is_quant, quant
 
 from .._init import (
-    checktorch, default_quantitative_interp, is_tensor as _is_tensor)
+    default_quantitative_interp, is_tensor as _is_tensor)
 from ._core import (
     planobject, calc, normalize_backend, planobject_eq, planobject_hash)
 

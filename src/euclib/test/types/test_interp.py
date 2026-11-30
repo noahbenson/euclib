@@ -2555,3 +2555,65 @@ class TestAnEstimatedGradientWithoutAnSVD(TestCase):
         found = self._value(lifted, faces, values,
                             array([[-0.2], [0.1], [0.0]]))
         self.assertTrue(isfinite(found))
+
+
+class TestTheInterpolationRegistriesAgree(TestCase):
+    '''The support constants, the fit table, and the derivative lists.
+
+    Four hand-maintained tables answer overlapping questions: what an element
+    supports, which fit builds it, and whether its first and second derivatives
+    are written. This test holds them to one another so a new method cannot be
+    advertised without a fit or a derivative.
+    '''
+
+    def test_every_supported_element_interpolation_has_a_fit(self):
+        from euclib.abc import supported_interp
+        from euclib.types import SegPath, TetMesh, TriMesh, TriTopology, \
+            TetTopology, SegTopology
+        from euclib.types._interp import _element_fit
+        cases = (
+            (SegPath(array([[0., 1.], [0., 0.]]), SegTopology([[0], [1]])),
+             'segment'),
+            (TriMesh(array([[0., 1., 0.], [0., 0., 1.]]),
+                     TriTopology([[0], [1], [2]])), 'triangle'),
+            (TetMesh(array([[0., 1., 0., 0.], [0., 0., 1., 0.],
+                            [0., 0., 0., 1.]]),
+                     TetTopology([[0], [1], [2], [3]])), 'tetrahedron'))
+        for (geom, name) in cases:
+            for (method, order) in supported_interp(geom.topo):
+                if order < 2:
+                    continue
+                with self.subTest(element=name, method=method, order=order):
+                    self.assertTrue(callable(_element_fit(geom, method)))
+
+    def test_every_supported_grid_interpolation_has_a_kernel(self):
+        from euclib.abc import INTERP_SUPPORTED_GRID
+        from euclib.types._interp import GRID_KERNELS, _GRID_FIT_ORDERS
+        for (method, order) in INTERP_SUPPORTED_GRID:
+            if order == 0:
+                continue
+            if method == 'polynomial' and order in _GRID_FIT_ORDERS:
+                continue
+            with self.subTest(method=method, order=order):
+                self.assertIn((method, order), GRID_KERNELS)
+
+    def test_the_derivative_lists_cover_the_element_fits(self):
+        from euclib.abc import supported_interp
+        from euclib.types import SegPath, TetMesh, TriMesh, TriTopology, \
+            TetTopology, SegTopology
+        from euclib.types._interp import DIFFERENTIABLE, HESSIAN_DIFFERENTIABLE
+        cases = (
+            (SegPath(array([[0., 1.], [0., 0.]]), SegTopology([[0], [1]])),
+             'segment'),
+            (TriMesh(array([[0., 1., 0.], [0., 0., 1.]]),
+                     TriTopology([[0], [1], [2]])), 'triangle'),
+            (TetMesh(array([[0., 1., 0., 0.], [0., 0., 1., 0.],
+                            [0., 0., 0., 1.]]),
+                     TetTopology([[0], [1], [2], [3]])), 'tetrahedron'))
+        for (geom, name) in cases:
+            for (method, order) in supported_interp(geom.topo):
+                if order < 2:
+                    continue
+                with self.subTest(element=name, method=method):
+                    self.assertIn(method, DIFFERENTIABLE)
+                    self.assertIn(method, HESSIAN_DIFFERENTIABLE)

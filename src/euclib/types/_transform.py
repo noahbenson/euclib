@@ -156,6 +156,13 @@ class Transform(planobject, metaclass=plantypeABC):
         The numeric backend for the matrix. The default, ``None``, leaves the
         matrix in whatever backend it already uses.
 
+    Notes
+    -----
+    The only transform implemented is :class:`Affine`. The base class exists so
+    a future kind can share the matrix protocol, but ``compose`` and ``inverse``
+    assume both transforms are of the same kind; a projective transform cannot
+    be composed with an affine one through this interface.
+
     Attributes
     ----------
     matrix : array-like
