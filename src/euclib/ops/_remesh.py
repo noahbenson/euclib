@@ -34,8 +34,8 @@ from numpy import (
 from immlib import math as imath, to_array
 
 from ..types import SegPath, SegTopology, TriMesh, TriTopology
-from ._boolean import _units_of, _vertices_of
-from ._intersect import DEFAULT_TOLERANCE
+from ._common import components, scaled_tolerance
+from ._common import units_of as _units_of, vertices_of as _vertices_of
 
 
 # Subdivision ################################################################
@@ -201,30 +201,8 @@ def _chains(indices, count, /):
     junctions rather than interior points of a curve, so removing one would
     change which segments meet.
     '''
-    neighbours = [[] for _ in range(count)]
-    for k in range(indices.shape[1]):
-        (a, b) = (int(indices[0, k]), int(indices[1, k]))
-        if a == b:
-            continue
-        neighbours[a].append(b)
-        neighbours[b].append(a)
-    seen = set()
     chains = []
-    for start in range(count):
-        if start in seen or not neighbours[start]:
-            continue
-        # The component's vertices, breadth-first, so that a branch is found
-        # before a walk is attempted.
-        component = []
-        pending = [start]
-        seen.add(start)
-        while pending:
-            v = pending.pop()
-            component.append(v)
-            for w in neighbours[v]:
-                if w not in seen:
-                    seen.add(w)
-                    pending.append(w)
+    for (component, neighbours) in components(indices, count):
         degrees = {v: len(neighbours[v]) for v in component}
         if any(degree > 2 for degree in degrees.values()):
             continue
@@ -337,8 +315,7 @@ def merge_colinear(path, /, *, tolerance=None):
         return path
     points = _vertices_of(path)
     span = float((points.max(axis=1) - points.min(axis=1)).max())
-    tol = (DEFAULT_TOLERANCE * max(span, 1.0)
-           if tolerance is None else float(tolerance))
+    tol = scaled_tolerance(points, tolerance)
     indices = asarray(path.topo.indices)
     chains = _chains(indices, path.coord_count)
     if not chains:

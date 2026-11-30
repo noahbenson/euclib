@@ -41,7 +41,9 @@ from numpy import (
 from immlib import math as imath, to_array
 
 from ..types import TriMesh, TriTopology
-from ._intersect import DEFAULT_TOLERANCE, tolerance_of
+from ._common import (
+    DEFAULT_TOLERANCE, units_of as _units_of, vertices_of as _vertices_of)
+from ._intersect import tolerance_of
 
 
 # Polygons and planes ########################################################
@@ -255,11 +257,6 @@ class _Node:
 
 
 # Construction and assembly ##################################################
-
-def _vertices_of(mesh, /):
-    '''A mesh's coordinates as bare numbers, which is what a plane needs.'''
-    return to_array(imath.mag(mesh.coords), detach=True)
-
 
 def _volume(points, tris, /):
     '''The signed volume a closed triangle surface encloses.
@@ -620,14 +617,6 @@ def _assemble(polygons, tol, /):
     if not faces:
         return (zeros((3, 0)), zeros((3, 0), dtype=int))
     return (unique.T, asarray(faces, dtype=int).T)
-
-
-def _units_of(*meshes):
-    '''The units the result carries: the first mesh's, if it has any.'''
-    for mesh in meshes:
-        if hasattr(mesh.coords, 'units'):
-            return mesh.coords.units
-    return None
 
 
 def _empty_like(mesh, /):

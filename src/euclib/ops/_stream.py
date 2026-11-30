@@ -36,8 +36,8 @@ from immlib import math as imath, to_array
 
 from ..types import Grid, SegPath, SegTopology
 from ..types._interp import GRID_TOLERANCE
-from ._boolean import _units_of
-from ._intersect import DEFAULT_TOLERANCE
+from ._common import DEFAULT_TOLERANCE
+from ._common import units_of as _units_of
 
 
 # Helpers ####################################################################

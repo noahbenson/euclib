@@ -54,6 +54,12 @@ spatial_index_min_items = 2048
 _torch = None
 _torch_tested = False
 
+def is_tensor(value, /):
+    '''Determines whether a value is a PyTorch tensor.'''
+    torch = checktorch()
+    return torch is not None and isinstance(value, torch.Tensor)
+
+
 def checktorch():
     '''Returns the ``torch`` module if it can be imported and ``None`` otherwise.
 

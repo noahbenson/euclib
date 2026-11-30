@@ -53,27 +53,18 @@ from ._property import (
 # Exports ####################################################################
 
 __all__ = (
+    # the abstract types and the predicates that identify them
+    'Geometry', 'SimplexGeometry', 'Topology', 'SimplexTopology', 'Property',
+    'LocMixin',
+    'is_geometry', 'is_simplex_geometry', 'is_topology', 'is_simplex_topology',
+    'is_loc', 'is_property',
+    # the tools a caller needs to declare and implement a new type
     'plantypeABC', 'planobject', 'plantype', 'calc', 'abstractmethod',
-    'MetaObject',
-    'plan_inputs', 'planobject_eq', 'planobject_hash',
-    'Property', 'is_property',
+    # property metadata
     'QUANTITATIVE', 'QUALITATIVE', 'VARTYPES',
     'INTERP_METHODS', 'INTERP_ORDERS', 'INTERP_QUALITATIVE',
     'BORDER_DEFAULT', 'BORDER_EXTENSIONS',
-    'INTERP_SUPPORTED', 'INTERP_SUPPORTED_GRID', 'INTERP_SUPPORTED_PRISM', 'INTERP_SUPPORTED_SEGMENT',
-    'INTERP_SUPPORTED_TRIANGLE', 'INTERP_SUPPORTED_TETRAHEDRON',
-    'EXTRAP_ORDERS',
-    'UNSET', 'default_interp',
-    'normalize_backend', 'normalize_vartype', 'normalize_interp',
-    'normalize_extrap', 'normalize_dtype', 'normalize_null', 'normalize_mask',
-    'convert_value',
-    'Topology', 'SimplexTopology',
-    'LocMixin', 'make_loc', 'is_loc', 'check_simplex_loc',
-    'normalize_indices',
-    'is_topology', 'is_simplex_topology',
-    'normalize_metadata',
-    'Geometry', 'SimplexGeometry',
-    'is_geometry', 'is_simplex_geometry',
-    'normalize_properties', 'split_property_name',
-    'supported_interp', 'as_coords', 'COORD_NAMES', 'as_query',
-    'check_coordinfo')
+    'INTERP_SUPPORTED', 'INTERP_SUPPORTED_GRID', 'INTERP_SUPPORTED_PRISM',
+    'INTERP_SUPPORTED_SEGMENT', 'INTERP_SUPPORTED_TRIANGLE',
+    'INTERP_SUPPORTED_TETRAHEDRON',
+    'EXTRAP_ORDERS', 'UNSET', 'default_interp', 'supported_interp')

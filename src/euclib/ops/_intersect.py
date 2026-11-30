@@ -44,12 +44,10 @@ from ..utils import (segments_intersect, segments_triangles_intersect,
                      triangle_box_polygon)
 from ..utils._quadrature import quadrature
 from ..utils._pycore import polygon_fan
+from ._common import DEFAULT_TOLERANCE
 
 
 # Helpers ####################################################################
-
-#: The fraction of an object's size within which two elements count as meeting.
-DEFAULT_TOLERANCE = 1e-9
 
 
 def _carried_gradient(mesh, name, coords, order, /):

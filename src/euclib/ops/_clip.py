@@ -50,9 +50,9 @@ from numpy import abs as npabs, asarray, cross, eye, float64, sqrt, zeros
 from immlib import math as imath, to_array
 
 from ..types import SegPath, SegTopology, TriMesh, TriTopology
-from ._boolean import (
-    _empty_like, _units_of, _vertices_of, _welded, boolean_intersection)
-from ._intersect import DEFAULT_TOLERANCE
+from ._boolean import _empty_like, _welded, boolean_intersection
+from ._common import scaled_tolerance
+from ._common import units_of as _units_of, vertices_of as _vertices_of
 
 
 # The cutting plane ##########################################################
@@ -93,21 +93,6 @@ def _checked(mesh, /):
         raise ValueError(
             "clipping and sectioning are defined for triangle meshes in"
             f" three-dimensional space; found dimension {mesh.dim}")
-
-
-def _tolerance(points, tolerance, /):
-    '''The tolerance the operation is to use, scaled to the mesh's extent.
-
-    The positions are passed in already reduced to their magnitudes, so this
-    is ``tolerance_of`` without the geometry's bounding box, which may be a
-    tensor whose gradient is intact and cannot be read as an array.
-    '''
-    if tolerance is not None:
-        return float(tolerance)
-    if points.size == 0:
-        return DEFAULT_TOLERANCE
-    span = float((points.max(axis=1) - points.min(axis=1)).max())
-    return DEFAULT_TOLERANCE * max(span, 1.0)
 
 
 # Clipping ###################################################################
@@ -245,7 +230,7 @@ def clip(mesh, origin, normal, /, *, tolerance=None):
     if mesh.coord_count == 0:
         return _empty_like(mesh)
     points = _vertices_of(mesh)
-    tol = _tolerance(points, tolerance)
+    tol = scaled_tolerance(points, tolerance)
     origin = _position(origin, units)
     normal = _direction(normal)
     depth = normal @ (points - origin[:, None])
@@ -402,7 +387,7 @@ def section(mesh, origin, normal, /, *, tolerance=None):
     if mesh.coord_count == 0:
         return _empty_path(units)
     points = _vertices_of(mesh)
-    tol = _tolerance(points, tolerance)
+    tol = scaled_tolerance(points, tolerance)
     origin = _position(origin, units)
     normal = _direction(normal)
     depth = normal @ (points - origin[:, None])

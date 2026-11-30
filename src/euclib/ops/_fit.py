@@ -37,38 +37,17 @@ determined --- a line through a single point, a plane through collinear points
 
 from __future__ import annotations
 
+from .._init import is_tensor as _is_tensor
+
+from ._common import points_of as _points_of
+
 from numpy import abs as npabs, finfo, inexact, issubdtype
 
 from immlib import math as imath
 
-from ..abc import Geometry, as_query
-from ._cross import positions_of
 
 
 # Helpers ####################################################################
-
-def _points_of(points, /):
-    '''Returns the positions a fit is made to.
-
-    A geometry contributes the positions its own data lives at, as it does for
-    ``distance``: a simplex geometry's coordinates, a grid's cell centers, or a
-    prism mesh's two surfaces. Anything else is taken to be a matrix of
-    positions already.
-
-    Parameters
-    ----------
-    points : Geometry or array-like
-        A geometry, or a ``(D, Q)`` matrix of positions.
-
-    Returns
-    -------
-    array-like
-        A ``(D, Q)`` matrix of positions.
-    '''
-    if isinstance(points, Geometry):
-        return positions_of(points)
-    return as_query(points)
-
 
 def _checked(points, subject='a fit', /):
     '''Checks that a set of positions is a fit's to make.
@@ -136,11 +115,6 @@ def _decomposed(bare, /):
     centred = bare - bare.sum(axis=1, keepdims=True) / bare.shape[1]
     (u, s, _vh) = imath.svd(centred, full_matrices=False)
     return (centred, u, s)
-
-
-def _is_tensor(x, /):
-    '''Whether a value belongs to a PyTorch tensor's backend.'''
-    return type(x).__module__.split('.')[0] == 'torch'
 
 
 def _eps(like, /):

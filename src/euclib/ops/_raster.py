@@ -36,8 +36,8 @@ from numpy import (
 from immlib import math as imath, to_array
 
 from ..types import Grid, GridTopology, SegPath
-from ._boolean import _units_of, _vertices_of
-from ._intersect import DEFAULT_TOLERANCE
+from ._common import components, scaled_tolerance
+from ._common import units_of as _units_of, vertices_of as _vertices_of
 
 
 # Inputs #####################################################################
@@ -146,28 +146,8 @@ def _loops(indices, count, /):
     segments, so it can be walked from a vertex back to itself. A component
     that is open, or that branches, encloses nothing and is not returned.
     '''
-    neighbours = [[] for _ in range(count)]
-    for k in range(indices.shape[1]):
-        (a, b) = (int(indices[0, k]), int(indices[1, k]))
-        if a == b:
-            continue
-        neighbours[a].append(b)
-        neighbours[b].append(a)
-    seen = set()
     loops = []
-    for start in range(count):
-        if start in seen or not neighbours[start]:
-            continue
-        component = []
-        pending = [start]
-        seen.add(start)
-        while pending:
-            v = pending.pop()
-            component.append(v)
-            for w in neighbours[v]:
-                if w not in seen:
-                    seen.add(w)
-                    pending.append(w)
+    for (component, neighbours) in components(indices, count):
         if any(len(neighbours[v]) != 2 for v in component):
             continue
         current = min(component)
@@ -352,7 +332,7 @@ def rasterize(path, /, *, pitch=None, origin=None, resolution=None, fill=True,
     ys = origin[1] + (arange(ny) + 0.5) * pitch[1]
     values = zeros((nx, ny), dtype=bool)
     if fill:
-        tolerance = DEFAULT_TOLERANCE * max(float(extent.max()), 1.0)
+        tolerance = scaled_tolerance(points)
         (welded, inverse) = _welded(points, tolerance)
         segments = inverse[asarray(path.topo.indices)]
         values |= _filled(_loops(segments, welded.shape[1]), welded, xs, ys)

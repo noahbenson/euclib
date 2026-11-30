@@ -33,6 +33,8 @@ shape, and a step of one means the same thing on every mesh.
 
 from __future__ import annotations
 
+from .._init import is_tensor as _is_tensor
+
 from numpy import (add, arange, asarray, concatenate, isin, maximum,
                    minimum, ones, sort, sqrt, unique, where, zeros)
 from scipy.sparse import coo_matrix
@@ -214,11 +216,6 @@ def pack_corners(corners, size, /):
     for row in corners:
         key = key * size + row
     return key
-
-
-def _is_tensor(x, /):
-    '''Whether a value belongs to a PyTorch tensor's backend.'''
-    return type(x).__module__.split('.')[0] == 'torch'
 
 
 def _operator(matrix, like, /):

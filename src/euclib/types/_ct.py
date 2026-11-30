@@ -42,9 +42,12 @@ once the basis is in hand.
 
 from __future__ import annotations
 
+from .._init import is_tensor as _is_tensor
+
 from math import factorial
 
 import immlib.math as im
+from ._shared import neighbours_of, zeros_of as _zeros_of
 from immlib import quant, to_array
 from numpy import (
     argmin, array, arange, asarray, broadcast_to, concatenate, einsum,
@@ -175,12 +178,6 @@ def gradient(controls, corners, w, /):
 
 
 
-def _is_tensor(one, /):
-    """Whether an argument is a torch tensor rather than an array."""
-    return type(one).__module__.split('.')[0] == 'torch'
-
-
-
 def _stacked(values, /):
     """The values as one array, in whichever backend they are.
 
@@ -211,11 +208,6 @@ def _dot(one, two, /):
     if _is_tensor(one) or _is_tensor(two):
         return im.mag(im.sum(im.multiply(one, two), axis=-1))
     return asarray(one) @ asarray(two)
-
-
-def _zeros_of(like, count, /):
-    """``count`` zeros in the backend of ``like``."""
-    return im.mag(quant(like).new_zeros((count,)))
 
 
 def _unit_controls(piece, n, /):
@@ -447,12 +439,6 @@ def across_vector(triangle, k, /):
     (i, j) = sorted((a, b), key=lambda x: tuple(im.mag(triangle)[:, x]))
     return turn(im.subtract(triangle[:, j], triangle[:, i]),
                 plane_normal(triangle))
-
-
-def neighbours_of(vertex, /):
-    """The other two corners of a triangle, in increasing order. A triangle's
-    corners are 0, 1 and 2, so this is the two that are not this one."""
-    return tuple(x for x in range(3) if x != vertex)
 
 
 def element_rows(triangle, /):

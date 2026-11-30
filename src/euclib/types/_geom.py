@@ -292,32 +292,6 @@ class SegPath(SimplexGeometry):
         '''
         return measures
 
-    def to_local(self, coords, /):
-        '''Locates positions along the path.
-
-        Parameters
-        ----------
-        coords : array-like
-            A ``(D, Q)`` matrix of positions.
-
-        Returns
-        -------
-        SegLoc
-            The segment containing or nearest each position, and that
-            position's first barycentric coordinate within it.
-        '''
-        query = as_query(coords)
-        # The search selects a simplex, and a selection carries no gradient ---
-        # which simplex is nearest is a comparison and an `argmin` --- so it
-        # detaches. The weights *within* the chosen simplex are the continuous
-        # part, so they are computed again here, on the undetached positions and
-        # with the arithmetic those and the coordinates use.
-        (index, _) = closest_simplex(self.coords, self.topo.indices, query,
-                                     self.spatial_index)
-        weight = face_weights(self.coords[:, self.topo.indices[:, index]],
-                              query)
-        return self.topo.Loc(index, weight)
-
     def to_global(self, locs, /):
         '''Expresses local coordinates as positions in space.
 
@@ -398,32 +372,6 @@ class TriMesh(SimplexGeometry):
             A length-``M`` vector, one area per triangle.
         '''
         return measures
-
-    def to_local(self, coords, /):
-        '''Locates positions within the mesh.
-
-        Parameters
-        ----------
-        coords : array-like
-            A ``(D, Q)`` matrix of positions.
-
-        Returns
-        -------
-        TriLoc
-            The triangle containing or nearest each position, and that
-            position's first two barycentric weights within it.
-        '''
-        query = as_query(coords)
-        # The search selects a simplex, and a selection carries no gradient ---
-        # which simplex is nearest is a comparison and an `argmin` --- so it
-        # detaches. The weights *within* the chosen simplex are the continuous
-        # part, so they are computed again here, on the undetached positions and
-        # with the arithmetic those and the coordinates use.
-        (index, _) = closest_simplex(self.coords, self.topo.indices, query,
-                                     self.spatial_index)
-        weight = face_weights(self.coords[:, self.topo.indices[:, index]],
-                              query)
-        return self.topo.Loc(index, weight)
 
     def to_global(self, locs, /):
         '''Expresses local coordinates as positions in space.
@@ -524,32 +472,6 @@ class TetMesh(SimplexGeometry):
             A length-``M`` vector, one volume per tetrahedron.
         '''
         return measures
-
-    def to_local(self, coords, /):
-        '''Locates positions within the mesh.
-
-        Parameters
-        ----------
-        coords : array-like
-            A ``(3, Q)`` matrix of positions.
-
-        Returns
-        -------
-        TetLoc
-            The tetrahedron containing or nearest each position, and that
-            position's first three barycentric weights within it.
-        '''
-        query = as_query(coords)
-        # The search selects a simplex, and a selection carries no gradient ---
-        # which simplex is nearest is a comparison and an `argmin` --- so it
-        # detaches. The weights *within* the chosen simplex are the continuous
-        # part, so they are computed again here, on the undetached positions and
-        # with the arithmetic those and the coordinates use.
-        (index, _) = closest_simplex(self.coords, self.topo.indices, query,
-                                     self.spatial_index)
-        weight = face_weights(self.coords[:, self.topo.indices[:, index]],
-                              query)
-        return self.topo.Loc(index, weight)
 
     def to_global(self, locs, /):
         '''Expresses local coordinates as positions in space.

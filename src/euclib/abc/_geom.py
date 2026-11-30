@@ -43,7 +43,8 @@ from pcollections import holdlazy, ldict, lazy, llist
 from .. import _init
 from ._core import MetaObject, calc, normalize_backend, plantypeABC
 from ..utils import (
-    SpatialTree, content_hash, simplex_boxes, values_equal, simplex_measures)
+    SpatialTree, closest_simplex, content_hash, face_weights, simplex_boxes,
+    values_equal, simplex_measures)
 from ._property import (
     INTERP_QUALITATIVE, INTERP_SUPPORTED, INTERP_SUPPORTED_GRID,
     INTERP_SUPPORTED_PRISM, INTERP_SUPPORTED_SEGMENT,
@@ -1290,6 +1291,29 @@ class SimplexGeometry(Geometry):
         self.backend = backend
         self.simplex_properties = simplex_properties
         self.metadata = metadata
+
+    def to_local(self, coords, /):
+        '''Locates positions within the object.
+
+        Parameters
+        ----------
+        coords : array-like
+            A ``(D, Q)`` matrix of positions.
+
+        Returns
+        -------
+        LocMixin
+            The simplex containing or nearest each position, and that position's
+            barycentric weights within it.
+        '''
+        query = as_query(coords)
+        # Which simplex is nearest is a comparison, so it detaches; the weights
+        # within the chosen simplex are the continuous part.
+        (index, _) = closest_simplex(self.coords, self.topo.indices, query,
+                                     self.spatial_index)
+        weight = face_weights(self.coords[:, self.topo.indices[:, index]],
+                              query)
+        return self.topo.Loc(index, weight)
 
     @calc('coords', lazy=False)
     def proc_coords(coords, backend):

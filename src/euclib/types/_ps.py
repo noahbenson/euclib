@@ -48,6 +48,7 @@ from __future__ import annotations
 
 import immlib.math as im
 from immlib import quant
+from ._shared import neighbours_of, zeros_of as _zeros_of
 from numpy import (
     arange, argmin, array, asarray, einsum, eye, linalg, stack, zeros)
 
@@ -251,11 +252,6 @@ def evaluate_gradient(ordinates, w, /):
 
 # The geometry, in barycentric weights #######################################
 
-def neighbours_of(vertex, /):
-    '''The other two corners of a triangle, in increasing order.'''
-    return tuple(x for x in range(3) if x != vertex)
-
-
 def centre_weights(sides, /):
     '''The incenter's barycentric weights, from a triangle's side lengths.
 
@@ -376,11 +372,6 @@ def _sharing():
         out.append((point, here, thirds))
     return out
 
-
-
-def _zeros_of(like, count, /):
-    """``count`` zeros in the backend of ``like``."""
-    return im.mag(quant(like).new_zeros((count,)))
 
 
 def _place(values, piece, /):

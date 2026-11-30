@@ -35,8 +35,8 @@ other.
 :class: tip
 - The `affine_translation`, `affine_scaling`, and `affine_identity` helpers.
 - Building a rotation as an explicit matrix and wrapping it in an `Affine`.
-- `Transform.compose` and its `@` operator shorthand.
-- `Transform.inverse`, and why `t @ t.inverse` is the identity transform.
+- `Affine.compose` and its `@` operator shorthand.
+- `Affine.inverse`, and why `t @ t.inverse` is the identity transform.
 - `Affine.decompose`, which splits a matrix into translation, rotation, scale,
   and shear, and the product that rebuilds the matrix from them.
 - `Geometry.transformed`: applying a transform to an immutable geometry.

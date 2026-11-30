@@ -36,5 +36,5 @@ __all__ = (
     'VertexSet', 'SegPath', 'TriMesh', 'TetMesh', 'PrismMesh', 'Grid',
     'points', 'segpath', 'trimesh', 'tetmesh', 'prismmesh', 'grid',
     # from euclib.types._transform
-    'Transform', 'Affine',
+    'Affine',
     'affine_identity', 'affine_translation', 'affine_scaling')

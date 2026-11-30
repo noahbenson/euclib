@@ -62,7 +62,7 @@ from pcollections import lazy
 from immlib import to_array, to_tensor, is_quant, quant
 
 from .._init import (
-    checktorch, default_quantitative_interp)
+    checktorch, default_quantitative_interp, is_tensor as _is_tensor)
 from ._core import (
     planobject, calc, normalize_backend, planobject_eq, planobject_hash)
 
@@ -715,12 +715,6 @@ def convert_value(value, backend, dtype, detach, /):
     elif _is_tensor(value):
         return to_tensor(value, dtype=dtype)
     return to_array(value, dtype=dtype, detach=detach)
-
-
-def _is_tensor(value, /):
-    '''Determines whether ``value`` is a PyTorch tensor.'''
-    t = checktorch()
-    return t is not None and isinstance(value, t.Tensor)
 
 
 def _numpy_dtype(value, /):
