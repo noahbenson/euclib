@@ -672,12 +672,12 @@ class TestGridPolynomial(TestCase):
         self.assertLess(abs(blend - other), 1e-5)
 
     def test_the_block_width_comes_from_the_degree(self):
-        from euclib.types._interp import _fit_powers, _half_width
+        from euclib.types._interp import _half_width, monomial_exponents
         for (degree, d, width) in ((2, 2, 1), (3, 2, 2), (2, 3, 1), (3, 3, 1)):
             with self.subTest(degree=degree, dimensions=d):
                 self.assertEqual(_half_width(degree, d), width)
                 self.assertGreaterEqual((2 * width + 1) ** d,
-                                        len(_fit_powers(degree, d)))
+                                        len(monomial_exponents(d, degree)))
 
     def test_a_field_of_higher_degree_is_not_reproduced(self):
         cubic = lambda x, y: 0.3 * x ** 3 - 0.2 * x ** 2 * y + 0.1 * y ** 3

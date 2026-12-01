@@ -908,35 +908,15 @@ def segment_fit(geom, loc, values, corners, gradient, order, /, *,
             im.subtract(v1, v0), s)), im.multiply(
                 im.divide(im.subtract(a, b), 2.0),
                 im.multiply(s, im.subtract(1.0, s)))))
-    (s2, s3) = (im.multiply(s, s), im.multiply(im.multiply(s, s), s))
+    basis = _hermite_basis(s, derivative)
+    terms = (v0, a, v1, b)
+    if derivative == 1:
+        # The parameter runs opposite to the local weight, so the first
+        # derivative is negated.
+        return im.stack([im.multiply(-1.0, _hermite(basis, terms))])
     if derivative == 2:
-        # The Hermite basis twice differentiated: 12s - 6, 6s - 4, -12s + 6,
-        # and 6s - 2.
-        return im.stack([im.stack([im.add(im.add(
-            im.multiply(im.subtract(im.multiply(12.0, s), 6.0), v0),
-            im.multiply(im.subtract(im.multiply(6.0, s), 4.0), a)),
-            im.add(im.multiply(im.add(im.multiply(-12.0, s), 6.0), v1),
-                   im.multiply(im.subtract(im.multiply(6.0, s), 2.0),
-                               b)))])])
-    if derivative:
-        # The Hermite basis's derivatives, which are the same expressions
-        # differentiated in the parameter.
-        return im.stack([im.multiply(-1.0, im.add(im.add(
-            im.multiply(im.subtract(im.multiply(6.0, s2),
-                                    im.multiply(6.0, s)), v0),
-            im.multiply(im.add(im.subtract(im.multiply(3.0, s2),
-                                           im.multiply(4.0, s)), 1.0), a)),
-            im.add(im.multiply(im.add(im.multiply(-6.0, s2),
-                                      im.multiply(6.0, s)), v1),
-                    im.multiply(im.subtract(im.multiply(3.0, s2),
-                                            im.multiply(2.0, s)), b))))])
-    return im.mag(im.add(im.add(
-        im.multiply(im.add(im.subtract(im.multiply(2.0, s3),
-                                       im.multiply(3.0, s2)), 1.0), v0),
-        im.multiply(im.add(im.subtract(s3, im.multiply(2.0, s2)), s), a)),
-        im.add(im.multiply(im.add(im.multiply(-2.0, s3),
-                                  im.multiply(3.0, s2)), v1),
-                im.multiply(im.subtract(s3, s2), b))))
+        return im.stack([im.stack([_hermite(basis, terms)])])
+    return im.mag(_hermite(basis, terms))
 
 
 def monomial_exponents(dim, order, /):
@@ -1048,6 +1028,58 @@ def simplex_exponents(order, parts=3, /):
     return res
 
 
+def _corner_controls(control, powers, order, values, parts, /):
+    '''Fills a Bezier control array's corner entries from the corner values.'''
+    for c in range(parts):
+        corner = tuple(order if i == c else 0 for i in range(parts))
+        control[powers.index(corner)] = values[..., c, :]
+
+
+def _edge_controls(control, powers, order, values, at, ends, edges, parts, /):
+    '''Fills a Bezier control array's edge entries from the gradients.'''
+    for (i, j) in edges:
+        step = ends[:, j, :] - ends[:, i, :]
+        # The slope each end asks for along the edge is the gradient's component
+        # in the edge's direction.
+        at_i = im.sum(im.multiply(at[..., :, i, :], step), axis=-2)
+        at_j = im.sum(im.multiply(at[..., :, j, :], step), axis=-2)
+        near_i = tuple(order - 1 if c == i else (1 if c == j else 0)
+                       for c in range(parts))
+        if order == 3:
+            control[powers.index(near_i)] = im.mag(im.add(
+                values[..., i, :], im.divide(at_i, 3.0)))
+            near_j = tuple(1 if c == i else (order - 1 if c == j else 0)
+                           for c in range(parts))
+            control[powers.index(near_j)] = im.mag(im.subtract(
+                values[..., j, :], im.divide(at_j, 3.0)))
+        else:
+            # A quadratic's middle control is the reflection of the midpoint's
+            # value about the endpoints' average, not the midpoint itself.
+            control[powers.index(near_i)] = im.mag(im.add(
+                im.divide(im.add(values[..., i, :], values[..., j, :]), 2.0),
+                im.divide(im.subtract(at_i, at_j), 4.0)))
+
+
+def _bernstein_fit(control, weight, powers, order, derivative, /):
+    '''Evaluates a Bezier control array at a point's barycentric weights.'''
+    exponents = asarray(powers)
+    # The last weight is what the first ones leave of the unit sum.
+    full = im.concatenate([weight, im.reshape(
+        im.subtract(1.0, im.sum(weight, axis=0)), (1, -1))], axis=0)
+    basis = (full.T[None, :, :] ** exponents[:, None, :]).prod(axis=-1)
+    counts = asarray([factorial(p) for p in exponents.ravel()]
+                     ).reshape(exponents.shape).prod(axis=1)
+    if derivative:
+        d = _bernstein_gradient(full, exponents, counts, order,
+                                exponents.shape[1] - 1, derivative)
+        if derivative == 1:
+            return im.einsum('kwq,w...q->k...q', d, control)
+        return im.stack([im.einsum('kwq,w...q->k...q', one, control)
+                         for one in d])
+    basis = basis * (factorial(order) / counts)[:, None]
+    return im.mag(im.einsum('wq,w...q->...q', basis, control))
+
+
 def triangle_fit(geom, loc, values, corners, gradient, order, /, *,
                  whole=None, derivative=False):
     '''Fits a Bezier polynomial of the given order through one triangle's data.
@@ -1104,7 +1136,6 @@ def triangle_fit(geom, loc, values, corners, gradient, order, /, *,
             f"the gradient has {gradient.shape[-2]} dimensions, but this"
             f" geometry occupies {dim} of them")
     powers = simplex_exponents(order)
-    exponents = asarray(powers)
     q = corners.shape[1]
     ends = coords[:, corners]                                  # (D, 3, Q)
     # The gradient at each of the corners, which is also how the channels are
@@ -1121,36 +1152,11 @@ def triangle_fit(geom, loc, values, corners, gradient, order, /, *,
     (values, gradient, _) = im.promote(values, gradient, geom.coords)
     control = _grid._zeros_for(
         values, (len(powers),) + tuple(values.shape[:-2]) + (q,))
-    # The corners hold their own values.
-    for c in range(3):
-        corner = tuple(order if i == c else 0 for i in range(3))
-        control[powers.index(corner)] = values[..., c, :]
-    # Each edge holds the one-dimensional fit of its two ends.
-    for (i, j) in ((0, 1), (1, 2), (2, 0)):
-        step = ends[:, j, :] - ends[:, i, :]                   # (D, Q)
-        # The slope each end asks for along the edge is the gradient's component
-        # in the edge's direction: the parameter runs from 0 at one corner to 1
-        # at the other, so the edge's length is already accounted for.
-        at_i = im.sum(im.multiply(at[..., :, i, :], step), axis=-2)
-        at_j = im.sum(im.multiply(at[..., :, j, :], step), axis=-2)
-        near_i = tuple(order - 1 if c == i else (1 if c == j else 0)
-                       for c in range(3))
-        if order == 3:
-            control[powers.index(near_i)] = im.mag(im.add(
-                values[..., i, :], im.divide(at_i, 3.0)))
-            near_j = tuple(1 if c == i else (order - 1 if c == j else 0)
-                           for c in range(3))
-            control[powers.index(near_j)] = im.mag(im.subtract(
-                values[..., j, :], im.divide(at_j, 3.0)))
-        else:
-            # The edge's middle control value: the *reflection* of the midpoint's
-            # value about the endpoints' average. A quadratic's Bezier middle
-            # control is not the value at the midpoint --- that value is the
-            # average of the three controls (b0 + 2 b1 + b2) / 4 --- so the
-            # correction term enters at twice its size, not once.
-            control[powers.index(near_i)] = im.mag(im.add(
-                im.divide(im.add(values[..., i, :], values[..., j, :]), 2.0),
-                im.divide(im.subtract(at_i, at_j), 4.0)))
+    # The corners hold their own values, and each edge holds the
+    # one-dimensional fit of its two ends.
+    _corner_controls(control, powers, order, values, 3)
+    _edge_controls(control, powers, order, values, at, ends,
+                   ((0, 1), (1, 2), (2, 0)), 3)
     if order == 3:
         # The one interior control value: the average of the three edges'
         # *degree-2* control values, which is what degree elevation asks for.
@@ -1175,30 +1181,7 @@ def triangle_fit(geom, loc, values, corners, gradient, order, /, *,
                           - (values[..., i, :] + values[..., j, :]) / 2.0)
         control[powers.index((1, 1, 1))] = im.mag(
             im.divide(sum(middle), 3.0))
-    # Evaluate the Bernstein basis at the barycentric weights. The last weight
-    # is what the first two leave of the unit sum.
-    weight = loc.weight
-    full = im.concatenate([weight, im.reshape(
-        im.subtract(1.0, im.sum(weight, axis=0)), (1, -1))], axis=0)
-    # The Bernstein basis, one value per control point: the product of the
-    # barycentric weights taken to the control point's exponents, over the three
-    # corners, scaled by the multinomial coefficient. The weights are (Q, 3), so
-    # the exponents have to be (1, 3) alongside them for the product to be taken
-    # over the corners rather than over the queries.
-    basis = (full.T[None, :, :] ** exponents[:, None, :]).prod(axis=-1)
-    counts = asarray([factorial(p) for p in exponents.ravel()]
-                     ).reshape(exponents.shape).prod(axis=1)
-    if derivative:
-        d = _bernstein_gradient(full, exponents, counts, order,
-                                exponents.shape[1] - 1, derivative)
-        if derivative == 1:
-            return im.einsum('kwq,w...q->k...q', d, control)
-        # One leading axis at a time: the channel dimensions go where the
-        # ellipsis is, and an einsum takes only one label before it.
-        return im.stack([im.einsum('kwq,w...q->k...q', one, control)
-                         for one in d])
-    basis = basis * (factorial(order) / counts)[:, None]
-    return im.mag(im.einsum('wq,w...q->...q', basis, control))
+    return _bernstein_fit(control, loc.weight, powers, order, derivative)
 
 
 def tetrahedron_fit(geom, loc, values, corners, gradient, order, /, *,
@@ -1260,7 +1243,6 @@ def tetrahedron_fit(geom, loc, values, corners, gradient, order, /, *,
             f"the gradient has {gradient.shape[-2]} dimensions, but this"
             f" geometry occupies {dim} of them")
     powers = simplex_exponents(order, 4)
-    exponents = asarray(powers)
     q = corners.shape[1]
     ends = coords[:, corners]                                  # (D, 4, Q)
     # The gradient at each of the corners, which is also how the channels are
@@ -1277,31 +1259,11 @@ def tetrahedron_fit(geom, loc, values, corners, gradient, order, /, *,
     (values, gradient, _) = im.promote(values, gradient, geom.coords)
     control = _grid._zeros_for(
         values, (len(powers),) + tuple(values.shape[:-2]) + (q,))
-    # The corners hold their own values.
-    for c in range(4):
-        corner = tuple(order if i == c else 0 for i in range(4))
-        control[powers.index(corner)] = values[..., c, :]
-    # Each edge holds the one-dimensional fit of its two ends.
-    for (i, j) in combinations(range(4), 2):
-        step = ends[:, j, :] - ends[:, i, :]                   # (D, Q)
-        # The slope each end asks for along the edge is the gradient's component
-        # in the edge's direction: the parameter runs from 0 at one corner to 1
-        # at the other, so the edge's length is already accounted for.
-        at_i = im.sum(im.multiply(at[..., :, i, :], step), axis=-2)
-        at_j = im.sum(im.multiply(at[..., :, j, :], step), axis=-2)
-        near_i = tuple(order - 1 if c == i else (1 if c == j else 0)
-                       for c in range(4))
-        if order == 3:
-            control[powers.index(near_i)] = im.mag(im.add(
-                values[..., i, :], im.divide(at_i, 3.0)))
-            near_j = tuple(1 if c == i else (order - 1 if c == j else 0)
-                           for c in range(4))
-            control[powers.index(near_j)] = im.mag(im.subtract(
-                values[..., j, :], im.divide(at_j, 3.0)))
-        else:
-            control[powers.index(near_i)] = im.mag(im.add(
-                im.divide(im.add(values[..., i, :], values[..., j, :]), 2.0),
-                im.divide(im.subtract(at_i, at_j), 4.0)))
+    # The corners hold their own values, and each edge holds the
+    # one-dimensional fit of its two ends.
+    _corner_controls(control, powers, order, values, 4)
+    _edge_controls(control, powers, order, values, at, ends,
+                   combinations(range(4), 2), 4)
     if order == 3:
         # One control value per face, each the average of that face's own three
         # edges' *degree-2* control values, which is what degree elevation asks
@@ -1329,30 +1291,7 @@ def tetrahedron_fit(geom, loc, values, corners, gradient, order, /, *,
             inside = tuple(1 if c in face else 0 for c in range(4))
             control[powers.index(inside)] = im.mag(
                 im.divide(sum(middle), 3.0))
-    # Evaluate the Bernstein basis at the barycentric weights. The last weight
-    # is what the first three leave of the unit sum.
-    weight = loc.weight
-    full = im.concatenate([weight, im.reshape(
-        im.subtract(1.0, im.sum(weight, axis=0)), (1, -1))], axis=0)
-    # The Bernstein basis, one value per control point: the product of the
-    # barycentric weights taken to the control point's exponents, over the four
-    # corners, scaled by the multinomial coefficient. The weights are (Q, 4), so
-    # the exponents have to be (1, 4) alongside them for the product to be taken
-    # over the corners rather than over the queries.
-    basis = (full.T[None, :, :] ** exponents[:, None, :]).prod(axis=-1)
-    counts = asarray([factorial(p) for p in exponents.ravel()]
-                     ).reshape(exponents.shape).prod(axis=1)
-    if derivative:
-        d = _bernstein_gradient(full, exponents, counts, order,
-                                exponents.shape[1] - 1, derivative)
-        if derivative == 1:
-            return im.einsum('kwq,w...q->k...q', d, control)
-        # One leading axis at a time: the channel dimensions go where the
-        # ellipsis is, and an einsum takes only one label before it.
-        return im.stack([im.einsum('kwq,w...q->k...q', one, control)
-                         for one in d])
-    basis = basis * (factorial(order) / counts)[:, None]
-    return im.mag(im.einsum('wq,w...q->...q', basis, control))
+    return _bernstein_fit(control, loc.weight, powers, order, derivative)
 
 
 def _bernstein_gradient(full, exponents, counts, order, k, count=1, /):
@@ -2093,41 +2032,43 @@ def catmull_rom_fit(geom, loc, values, corners, slopes, order, /, *,
         # The local weight is the first vertex's, so the fraction from u to v is
         # what it leaves of the unit sum.
         s = 1.0 - weight[0, rows]
-        # The cubic Hermite basis at the fraction along the segment.
-        h00 = 2.0 * s ** 3 - 3.0 * s ** 2 + 1.0
-        h10 = s ** 3 - 2.0 * s ** 2 + s
-        h01 = -2.0 * s ** 3 + 3.0 * s ** 2
-        h11 = s ** 3 - s ** 2
-        # The Hermite basis against the values, through immlib: a quantity times
-        # a tensor reaches pint's operator, which does not promote the other
-        # way.
-        if derivative:
-            # The Hermite basis differentiated in the fraction along the
-            # segment, which runs the other way from the local weight --- so the
-            # first derivative is negated on the way back and the second, being
-            # negated twice, is not.
-            terms = (whole[..., u][(Ellipsis, None)],
-                     m_u[(Ellipsis, None)],
-                     whole[..., v][(Ellipsis, None)],
-                     m_v[(Ellipsis, None)])
-            if derivative == 1:
-                basis = (6.0 * s ** 2 - 6.0 * s,
-                         3.0 * s ** 2 - 4.0 * s + 1.0,
-                         -6.0 * s ** 2 + 6.0 * s,
-                         3.0 * s ** 2 - 2.0 * s)
-                dres[(Ellipsis, rows)] = im.mag(im.multiply(
-                    -1.0, _hermite(basis, terms)))
-            else:
-                basis = (12.0 * s - 6.0, 6.0 * s - 4.0,
-                         -12.0 * s + 6.0, 6.0 * s - 2.0)
-                dres[(Ellipsis, rows)] = im.mag(_hermite(basis, terms))
-            continue
-        res[(Ellipsis, rows)] = im.mag(im.add(im.add(
-            im.multiply(h00, whole[..., u][(Ellipsis, None)]),
-            im.multiply(h10, m_u[(Ellipsis, None)])),
-            im.add(im.multiply(h01, whole[..., v][(Ellipsis, None)]),
-                   im.multiply(h11, m_v[(Ellipsis, None)]))))
+        # The Hermite basis at the fraction along the segment. The basis is
+        # differentiated in that fraction, which runs opposite to the local
+        # weight, so the first derivative is negated; the second is not.
+        terms = (whole[..., u][(Ellipsis, None)],
+                 m_u[(Ellipsis, None)],
+                 whole[..., v][(Ellipsis, None)],
+                 m_v[(Ellipsis, None)])
+        basis = _hermite_basis(s, derivative)
+        if derivative == 1:
+            dres[(Ellipsis, rows)] = im.mag(im.multiply(
+                -1.0, _hermite(basis, terms)))
+        elif derivative == 2:
+            dres[(Ellipsis, rows)] = im.mag(_hermite(basis, terms))
+        else:
+            res[(Ellipsis, rows)] = im.mag(_hermite(basis, terms))
     return dres if derivative else res
+
+
+def _hermite_basis(s, derivative=0, /):
+    '''The four cubic Hermite basis functions at a fraction ``s``.
+
+    The fraction runs from the segment's first corner to its second. The first
+    derivative is the basis differentiated in ``s``; the second is its second
+    derivative. Both are used only with the sign that the local weight's
+    opposite direction requires.
+    '''
+    if derivative == 0:
+        return (2.0 * s ** 3 - 3.0 * s ** 2 + 1.0,
+                s ** 3 - 2.0 * s ** 2 + s,
+                -2.0 * s ** 3 + 3.0 * s ** 2,
+                s ** 3 - s ** 2)
+    if derivative == 1:
+        return (6.0 * s ** 2 - 6.0 * s,
+                3.0 * s ** 2 - 4.0 * s + 1.0,
+                -6.0 * s ** 2 + 6.0 * s,
+                3.0 * s ** 2 - 2.0 * s)
+    return (12.0 * s - 6.0, 6.0 * s - 4.0, -12.0 * s + 6.0, 6.0 * s - 2.0)
 
 
 def _hermite(basis, terms, /):
@@ -2935,19 +2876,6 @@ _GRID_FIT_ORDERS = (2, 3)
 GRID_NORMALIZED = (('lanczos', 2), ('lanczos', 3))
 
 
-def _fit_powers(degree, d, /):
-    '''The multi-indices of total degree at most ``degree`` in ``d`` dimensions.
-
-    The grid fit's own, and named to keep it apart from ``_monomials`` above,
-    which is the simplex fit's: the two take different arguments and a name
-    shared between them would silently shadow one.
-    '''
-    if d == 1:
-        return [(i,) for i in range(degree + 1)]
-    return [(i,) + tail for i in range(degree + 1)
-            for tail in _fit_powers(degree - i, d - 1)]
-
-
 def _half_width(degree, d, /):
     '''The smallest half-width whose cube of cells determines the degree.
 
@@ -2956,7 +2884,7 @@ def _half_width(degree, d, /):
     many cells; the block is a cube, so its width comes from the degree rather
     than being free --- and it grows by a factor of ``2d + 1`` per degree.
     '''
-    need = len(_fit_powers(degree, d))
+    need = len(monomial_exponents(d, degree))
     width = 0
     while (2 * width + 1) ** d < need:
         width += 1
@@ -3003,7 +2931,7 @@ def _fit_cells(values, parts, shape, degree, border, /):
     '''
     (d, q) = (len(shape), parts[0].shape[0])
     width = _half_width(degree, d)
-    powers = _fit_powers(degree, d)
+    powers = monomial_exponents(d, degree)
     # The value at the position is the polynomial's constant coefficient.
     constant = powers.index((0,) * d)
     channels = values.shape[:values.ndim - d]
