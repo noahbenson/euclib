@@ -33,6 +33,22 @@ from ..abc import (
     normalize_indices)
 
 
+# Helpers ####################################################################
+
+def _checked_indices(indices, rows, subject, /):
+    '''Normalizes a corner matrix and checks its row count.
+
+    Every simplex topology has one row per corner of its primary simplex; only
+    the count and the noun that names the geometry differ.
+    '''
+    mat = normalize_indices(indices)
+    if mat.shape[0] != rows:
+        raise ValueError(
+            f"a {subject}'s indices must have exactly {rows} row"
+            f"{'s' if rows != 1 else ''}; found {mat.shape[0]}")
+    return mat
+
+
 # Local coordinate types #####################################################
 
 VertexLoc = make_loc(
@@ -125,12 +141,7 @@ class VertexTopology(SimplexTopology):
         indices : numpy.ndarray
             The ``(1, N)`` matrix of coordinate indices.
         '''
-        mat = normalize_indices(indices)
-        if mat.shape[0] != 1:
-            raise ValueError(
-                f"a point cloud's indices must have exactly 1 row; found"
-                f" {mat.shape[0]}")
-        return mat
+        return _checked_indices(indices, 1, 'point cloud')
 
     def check_loc(self, locs, /):
         '''Coerces and validates a point cloud local coordinate.
@@ -192,12 +203,7 @@ class SegTopology(SimplexTopology):
         indices : numpy.ndarray
             The ``(2, M)`` matrix of segment corners.
         '''
-        mat = normalize_indices(indices)
-        if mat.shape[0] != 2:
-            raise ValueError(
-                f"a path's indices must have exactly 2 rows; found"
-                f" {mat.shape[0]}")
-        return mat
+        return _checked_indices(indices, 2, 'path')
 
     def check_loc(self, locs, /):
         '''Coerces and validates a path local coordinate.
@@ -249,12 +255,7 @@ class TriTopology(SimplexTopology):
         indices : numpy.ndarray
             The ``(3, M)`` matrix of triangle corners.
         '''
-        mat = normalize_indices(indices)
-        if mat.shape[0] != 3:
-            raise ValueError(
-                f"a triangle mesh's indices must have exactly 3 rows; found"
-                f" {mat.shape[0]}")
-        return mat
+        return _checked_indices(indices, 3, 'triangle mesh')
 
     def check_loc(self, locs, /):
         '''Coerces and validates a triangle local coordinate.
@@ -360,12 +361,7 @@ class TetTopology(SimplexTopology):
         indices : numpy.ndarray
             The ``(4, M)`` matrix of tetrahedron corners.
         '''
-        mat = normalize_indices(indices)
-        if mat.shape[0] != 4:
-            raise ValueError(
-                f"a tetrahedral mesh's indices must have exactly 4 rows;"
-                f" found {mat.shape[0]}")
-        return mat
+        return _checked_indices(indices, 4, 'tetrahedral mesh')
 
     def check_loc(self, locs, /):
         '''Coerces and validates a tetrahedron local coordinate.
