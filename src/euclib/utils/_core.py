@@ -89,6 +89,8 @@ from ._pycore import (  # noqa: E402
 # The kernels the C extension provides. Each is registered against its
 # pure-Python counterpart, which is what any call that the C version cannot take
 # runs on.
+from functools import wraps
+
 from ._dispatch import kernel as _kernel  # noqa: E402
 from . import _pycore as _python  # noqa: E402
 
@@ -96,18 +98,23 @@ if using_c_extension:
     split_cells = _kernel(_python.split_cells, _c.split_cells)
     tetrahedron_box_vertices = _kernel(
         _python.tetrahedron_box_vertices, _c.tetrahedron_box_vertices)
+
+    #: The corner search the pure intersection uses. The dispatch layer makes
+    #: the choice explicit here rather than patching a name inside `_pycore`;
+    #: the parameter is what the pure function was given for this.
+    _vertices_kernel = tetrahedron_box_vertices
+
+    @wraps(_python.tetrahedron_box_intersection)
+    def _pure_intersection(tet, bounds, tolerance=0.0):
+        '''The pure-Python intersection, using the dispatching corner search.'''
+        return _python.tetrahedron_box_intersection(
+            tet, bounds, tolerance, vertices=_vertices_kernel)
     tetrahedron_box_intersection = _kernel(
-        _python.tetrahedron_box_intersection, _c.tetrahedron_box_region)
+        _pure_intersection, _c.tetrahedron_box_region)
 else:
     split_cells = _kernel(_python.split_cells)
     tetrahedron_box_vertices = _kernel(_python.tetrahedron_box_vertices)
     tetrahedron_box_intersection = _kernel(
         _python.tetrahedron_box_intersection)
 
-# ``tetrahedron_box_intersection`` builds its region from a corner search, and
-# takes that search from a name in its own module rather than calling it
-# directly. Pointing that name at the dispatching kernel is what lets an
-# intersection --- the form of the operation that the library's callers
-# actually use --- take the C path without the pure-Python module having to know
-# that a C path exists.
-_python._vertices_kernel = tetrahedron_box_vertices
+_vertices_kernel = tetrahedron_box_vertices

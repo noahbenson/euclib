@@ -193,25 +193,20 @@ class TestRegistry(TestCase):
         # caller would have gotten on a machine with no compiler.
         self.assertEqual(found.dtype, np.dtype('int64'))
 
-    def test_the_intersection_uses_the_dispatching_kernel(self):
-        # The corner search is looked up through the seam in the pure-Python
-        # module, so that an intersection takes the fast path too.
+    def test_the_intersection_uses_the_corner_search_it_is_given(self):
+        # The corner search is an explicit parameter of the pure-Python
+        # intersection, so the dispatch layer can hand it the dispatching
+        # kernel without patching a module global.
         from euclib.utils import _pycore
-        self.assertIsNotNone(getattr(_pycore, '_vertices_kernel', None))
         seen = []
-        original = _pycore._vertices_kernel
 
         def spy(tet, bounds, tolerance=0.0):
             seen.append(1)
-            return original(tet, bounds, tolerance)
+            return _pycore.tetrahedron_box_vertices(tet, bounds, tolerance)
 
         tet = np.array([[0., 1., 0., 0.], [0., 0., 1., 0.], [0., 0., 0., 1.]])
         bounds = np.array([[0., 1.], [0., 1.], [0., 1.]])
-        try:
-            _pycore._vertices_kernel = spy
-            _pycore.tetrahedron_box_intersection(tet, bounds)
-        finally:
-            _pycore._vertices_kernel = original
+        _pycore.tetrahedron_box_intersection(tet, bounds, vertices=spy)
         self.assertEqual(len(seen), 1)
 
     def test_the_public_flag_is_a_bool(self):

@@ -7,10 +7,11 @@
 # reviewed by a human. Verify behaviour against the tests.
 '''Pure-Python implementations of ``euclib``'s performance-critical kernels.
 
-Every function in this module has a counterpart in the optional ``euclib._c``
-extension. The versions here are the definition of correct behavior: the C
-implementations are tested for parity against them. When the C extension cannot
-be built or loaded, these are what run.
+A few of these functions have a counterpart in the optional ``euclib._c``
+extension; the rest are the only implementation. The versions here are the
+definition of correct behavior: the C implementations are tested for parity
+against them. When the C extension cannot be built or loaded, these are what
+run.
 
 Functions here dispatch between NumPy and PyTorch themselves; they do not rely
 on ``immlib``'s ``numapi`` machinery, so that they remain usable as a fallback
@@ -1288,9 +1289,6 @@ def tetrahedron_box_vertices(tet, bounds, tolerance=0.0):
 #: the C kernel when the extension provides one: the corner search is 120 small
 #: linear solves and accounts for essentially all of an intersection's cost,
 #: while the decomposition that follows it operates on a dozen points.
-_vertices_kernel = tetrahedron_box_vertices
-
-
 def _dot(u, v, /):
     '''The inner product of two three-dimensional vectors, as plain tuples.
 
@@ -1377,7 +1375,7 @@ def _face_is_flat(corners, normal, /):
     return False
 
 
-def tetrahedron_box_intersection(tet, bounds, tolerance=0.0):
+def tetrahedron_box_intersection(tet, bounds, tolerance=0.0, *, vertices=None):
     '''Decomposes the region a tetrahedron and a box share into tetrahedra.
 
     The region is a convex solid whose faces lie in the box's six planes and the
@@ -1413,6 +1411,11 @@ def tetrahedron_box_intersection(tet, bounds, tolerance=0.0):
     tolerance : float, optional
         How far outside a plane a corner may lie and still be counted. The
         default is ``0``.
+    vertices : callable or None, optional
+        The corner search, taking ``(tet, bounds, tolerance)``. The default,
+        ``None``, is this module's pure-Python search. The dispatch layer passes
+        the dispatching kernel here explicitly, rather than this module reaching
+        for a name that the dispatch layer replaces.
 
     Returns
     -------
@@ -1441,7 +1444,9 @@ def tetrahedron_box_intersection(tet, bounds, tolerance=0.0):
     corners = asarray(tet)
     box = asarray(bounds)
     dim = corners.shape[0]
-    vertices = _vertices_kernel(tet, bounds, tolerance)
+    if vertices is None:
+        vertices = tetrahedron_box_vertices
+    vertices = vertices(tet, bounds, tolerance)
     count = vertices.shape[1]
     if count < 4:
         # Three corners make a triangle and two make a segment; neither has a

@@ -207,9 +207,9 @@ class TestTheFlagItself(TestCase):
         self.assertEqual(euclib.backend_error is None, using_c_extension)
 
     def test_the_kernel_is_the_one_the_dispatcher_built(self):
-        from euclib.utils import _pycore
+        from euclib.utils import _core
         from euclib.utils import tetrahedron_box_vertices
-        self.assertIs(_pycore._vertices_kernel, tetrahedron_box_vertices)
+        self.assertIs(_core._vertices_kernel, tetrahedron_box_vertices)
 
 
 @skipUnless(using_c_extension, "the C extension is not built")

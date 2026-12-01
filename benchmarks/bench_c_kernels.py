@@ -203,18 +203,18 @@ def bench_voxel_intersections():
                                                 [0., 0.5, 0., 0.],
                                                 [0., 0., 0.5, 0.],
                                                 [0., 0., 0., 1.]]))
-    from euclib.utils import _pycore
+    from euclib.utils import _core
     print(f"  mesh: {mesh.topo.simplex_count[3]} tetrahedra,"
           f" grid: {cells.shape}")
     # The operation takes the corner search through the dispatcher, so the two
     # routes are compared by pointing the dispatcher at each in turn.
-    dispatching = _pycore._vertices_kernel
+    dispatching = _core._vertices_kernel
     try:
         for (label, kernel) in (("pure Python", dispatching.native),
                                 ("C extension", dispatching.accelerated)):
             if kernel is None:
                 continue
-            _pycore._vertices_kernel = kernel
+            _core._vertices_kernel = kernel
             start = perf_counter()
             (pieces, from_voxel) = ops.voxel_intersections(
                 mesh, cells)
@@ -222,7 +222,7 @@ def bench_voxel_intersections():
             print(f"  {label:<34} {elapsed * 1e3:>9.3f} ms"
                   f"   {from_voxel.shape[1]} pieces")
     finally:
-        _pycore._vertices_kernel = dispatching
+        _core._vertices_kernel = dispatching
     print()
 
 

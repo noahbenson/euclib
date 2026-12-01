@@ -303,12 +303,13 @@ class TestVerticesParityOnRandomCases(TestCase):
                                                  [0., 0.5, 0., 0.],
                                                  [0., 0., 0.5, 0.],
                                                  [0., 0., 0., 1.]]))
-        dispatching = _pycore._vertices_kernel
+        from euclib.utils import _core
+        dispatching = _core._vertices_kernel
         answers = {}
         try:
             for (label, kernel) in (('python', dispatching.native),
                                     ('C', dispatching.accelerated)):
-                _pycore._vertices_kernel = kernel
+                _core._vertices_kernel = kernel
                 (pieces, from_voxel) = ops.voxel_intersections(
                     mesh, cells)
                 # The coordinate count as well as the piece count: the pieces
@@ -317,7 +318,7 @@ class TestVerticesParityOnRandomCases(TestCase):
                 answers[label] = (pieces.topo.simplex_count[3],
                                   pieces.coord_count, from_voxel.tolist())
         finally:
-            _pycore._vertices_kernel = dispatching
+            _core._vertices_kernel = dispatching
         self.assertGreater(answers['python'][0], 100)
         self.assertEqual(answers['python'], answers['C'])
 
@@ -334,7 +335,7 @@ class TestVerticesParityOnRandomCases(TestCase):
             half = rng.uniform(0.3, 1.5, size=3)
             bounds = np.stack([center - half, center + half], axis=1)
             (native, native_tets) = _pycore.tetrahedron_box_intersection(
-                tet, bounds)
+                tet, bounds, vertices=self.core.tetrahedron_box_vertices)
             accelerated = self.core.tetrahedron_box_vertices(tet, bounds)
             if native.size:
                 checked += 1
@@ -508,7 +509,9 @@ class TestRegionParity(TestCase):
     def _check(self, tet, bounds, tolerance=0.0):
         tet = np.ascontiguousarray(tet, dtype='float64')
         bounds = np.ascontiguousarray(bounds, dtype='float64')
-        (nverts, ntets) = intersection_python(tet, bounds, tolerance)
+        (nverts, ntets) = intersection_python(
+            tet, bounds, tolerance,
+            vertices=self.core.tetrahedron_box_vertices)
         (cverts, ctets) = self.core.tetrahedron_box_region(tet, bounds,
                                                            tolerance)
         self.assertEqual(nverts.shape, cverts.shape)
