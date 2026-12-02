@@ -274,30 +274,22 @@ def path_intersections(first, second, /, tolerance=None):
             f"the paths occupy different dimensions: {first.dim} and"
             f" {second.dim}")
     tol = tolerance_of(first) if tolerance is None else float(tolerance)
-    found_points = []
-    found_first = []
-    found_second = []
     (a, b) = (first.topo.indices, second.topo.indices)
-    for i in range(a.shape[1]):
-        start = first.coords[:, a[0, i]][:, None]
-        stop = first.coords[:, a[1, i]][:, None]
-        reach = float(sqrt(((stop - start) ** 2).sum())) / 2.0
-        near = _nearby(second, (start + stop) / 2.0, reach)
-        if near.size == 0:
-            continue
-        (hit, point, _, _) = segments_intersect(
-            repeat(start, near.size, axis=1), repeat(stop, near.size, axis=1),
-            second.coords[:, b[0, near]], second.coords[:, b[1, near]],
-            tolerance=tol)
-        if hit.any():
-            found_points.append(point[:, hit])
-            found_first.append(full(int(hit.sum()), i))
-            found_second.append(near[hit])
-    if not found_points:
+    starts = first.coords[:, a[0]]
+    stops = first.coords[:, a[1]]
+    middles = (starts + stops) / 2.0
+    reaches = sqrt(((stops - starts) ** 2).sum(axis=0)) / 2.0
+    (counts, near) = _nearby_runs(second, middles, reaches)
+    if counts.size == 0 or near.size == 0:
         return (zeros((first.dim, 0)), zeros(0, dtype=int), zeros(0, dtype=int))
-    return (concatenate(found_points, axis=1),
-            concatenate(found_first),
-            concatenate(found_second))
+    here = repeat(arange(a.shape[1]), counts)
+    (hit, point, _, _) = segments_intersect(
+        starts[:, here], stops[:, here],
+        second.coords[:, b[0, near]], second.coords[:, b[1, near]],
+        tolerance=tol)
+    if not hit.any():
+        return (zeros((first.dim, 0)), zeros(0, dtype=int), zeros(0, dtype=int))
+    return (point[:, hit], here[hit], near[hit])
 
 
 def contains(geom, points, /, tolerance=None):
