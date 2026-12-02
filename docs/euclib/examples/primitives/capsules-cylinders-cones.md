@@ -215,9 +215,9 @@ sides quarters the relative error, which is what the cylinder's volume shows.
 ```{code-cell}
 for sides in (8, 16, 32, 64, 128):
     approximate = volume(cylinder(1.0, 2.0, sides))
+    error = abs(approximate - 2.0 * np.pi) / (2.0 * np.pi)
     print(f'{sides:>4} sides: volume {approximate:.8f}, '
-          f'relative error {abs(approximate - 2.0 * np.pi)
-                             / (2.0 * np.pi):.2e}')
+          f'relative error {error:.2e}')
 ```
 
 The same holds for the cone and the capsule's curved surface. A caller who

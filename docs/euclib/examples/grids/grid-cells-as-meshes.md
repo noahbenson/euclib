@@ -98,10 +98,9 @@ grid gives a mesh whose cells are parallelograms or parallelepipeds. The areas
 and volumes scale with the affine's determinant.
 
 ```{code-cell}
-affine = np.array([[2.0, 0.0, 0.0, 1.0],
-                   [0.0, 3.0, 0.0, -2.0],
-                   [0.0, 0.0, 1.0, 0.0],
-                   [0.0, 0.0, 0.0, 1.0]])
+affine = np.array([[2.0, 0.0, 1.0],
+                   [0.0, 3.0, -2.0],
+                   [0.0, 0.0, 1.0]])
 stretched = el.grid((2, 2), affine=affine).to_trimesh()
 print('area  :', round(float(np.sum(stretched.measures)), 12))
 print('bounds:')

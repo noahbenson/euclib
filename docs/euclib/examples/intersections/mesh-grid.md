@@ -32,9 +32,8 @@ the shared pieces as tetrahedra.
 
 :::{admonition} What this demonstrates
 :class: tip
-- `euclib.voxel_intersections(mesh, grid)`, which returns three things: the
-  pieces as a `TetMesh`, the source tetrahedron of each piece, and the grid cell
-  each piece came from.
+- `euclib.voxel_intersections(mesh, grid)`, which returns the pieces as a
+  `TetMesh` and the grid cell each piece came from.
 - That a volume measured from the pieces agrees with the original even as the
   grid cuts it into more and smaller pieces.
 - Using grid cell indices to relate a piece back to a voxel.
@@ -68,10 +67,9 @@ print('the grid is', grid.shape, 'with origin', grid.origin,
 ## The pieces of the overlap
 
 ```{code-cell}
-pieces, tetrahedra, voxels = el.voxel_intersections(solid, grid)
+pieces, voxels = el.voxel_intersections(solid, grid)
 print('pieces   :', pieces.topo.simplex_count[3])
 print('volume   :', round(float(np.sum(pieces.measures)), 6))
-print('source tetrahedron of each piece:', tetrahedra)
 print('grid cell of each piece (columns):', voxels.T.tolist())
 ```
 
@@ -91,7 +89,7 @@ for size in (2, 4, 8):
                        [0, 0, step, 0],
                        [0, 0, 0, 1.0]])
     fine = el.grid((size, size, size), affine)
-    cut, _, cells = el.voxel_intersections(solid, fine)
+    cut, cells = el.voxel_intersections(solid, fine)
     print(f'{size}x{size}x{size} grid: {cut.topo.simplex_count[3]:4d} pieces, '
           f'volume {float(np.sum(cut.measures)):.6f}, '
           f'{np.unique(cells, axis=1).shape[1]} voxels touched')
@@ -106,7 +104,7 @@ from a volume mesh onto an image, or the reverse:
 ```{code-cell}
 affine = np.array([[0.5, 0, 0, 0], [0, 0.5, 0, 0], [0, 0, 0.5, 0], [0, 0, 0, 1.0]])
 coarse = el.grid((2, 2, 2), affine)
-cut, _, cells = el.voxel_intersections(solid, coarse)
+cut, cells = el.voxel_intersections(solid, coarse)
 
 import collections
 tally = collections.Counter(map(tuple, cells.T.tolist()))
