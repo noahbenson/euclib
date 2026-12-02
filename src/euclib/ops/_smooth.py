@@ -35,8 +35,8 @@ from __future__ import annotations
 
 from .._init import is_tensor as _is_tensor
 
-from numpy import (add, arange, asarray, concatenate, isin, maximum,
-                   minimum, ones, sort, sqrt, unique, where, zeros)
+from numpy import (add, arange, asarray, broadcast_to, concatenate, isin,
+                   maximum, minimum, ones, sort, sqrt, unique, where, zeros)
 from scipy.sparse import coo_matrix
 
 from ..abc import SimplexGeometry
@@ -113,20 +113,14 @@ def _stiffness(coords, indices, /):
     # negative of their sum, since the weights add to one.
     grad = linalg.pinv(jac.transpose(2, 0, 1))         # (M, K, D)
     full = concatenate([grad, -grad.sum(axis=1, keepdims=True)], axis=1)
-    rows = []
-    cols = []
-    data = []
-    for m in range(number):
-        here = indices[:, m]
-        for i in range(count):
-            for j in range(count):
-                weight = float(measure[m]) * float(full[m, i] @ full[m, j])
-                rows.append(int(here[i]))
-                cols.append(int(here[j]))
-                data.append(weight)
-    rows = asarray(rows)
-    cols = asarray(cols)
-    data = asarray(data)
+    # The (K+1) by (K+1) block of each simplex is its measure times the Gram
+    # matrix of the corner gradients. Flattened in simplex, row, column order,
+    # this is exactly the triple loop it replaces.
+    weights = measure[:, None, None] * (full @ full.transpose(0, 2, 1))
+    corners = indices.T
+    rows = asarray(broadcast_to(corners[:, :, None], weights.shape)).ravel()
+    cols = asarray(broadcast_to(corners[:, None, :], weights.shape)).ravel()
+    data = asarray(weights).ravel()
     total = zeros(size)
     add.at(total, rows, data)
     return coo_matrix((concatenate([data, -total]),
