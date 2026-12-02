@@ -407,7 +407,8 @@ def interpolate(geom, prop, at, /, interp=UNSET, extrap=UNSET, null=UNSET,
         # meaning: whatever the property asked for, a position can only be
         # answered with the value of the nearest point.
         (method, order) = ('nearest', 0)
-    if _reads_through_a_stack(geom, name):
+    stacked = _reads_through_a_stack(geom, name)
+    if stacked:
         # The stack of tetrahedra is what answers, so the methods on offer are
         # the ones *it* supports, not the prism surface's shorter list.
         supported = supported_interp(geom.topo.tettopo)
@@ -430,7 +431,7 @@ def interpolate(geom, prop, at, /, interp=UNSET, extrap=UNSET, null=UNSET,
     if isinstance(geom, Grid):
         (res, drawn) = _interp_grid(geom, prop, loc, method, order, border)
         missed = _masked_grid(mask, drawn)
-    elif _reads_through_a_stack(geom, name):
+    elif stacked:
         # A prism with more layers than surfaces: the stack of tetrahedra
         # between them is a `TetMesh`, and the answer is its own interpolation.
         # The mask is per *position* and the stack's coordinates are the same
