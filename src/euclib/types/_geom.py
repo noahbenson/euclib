@@ -48,7 +48,7 @@ from ..utils import (
 from ..utils._core import closest_prism, refine_prism
 from ._topo import (
     GridTopology, PrismTopology, SegTopology, TetTopology, TriTopology,
-    VertexTopology, prism_tetrahedra)
+    VertexTopology, _prism_tetrahedra)
 from ._transform import Affine
 
 
@@ -502,7 +502,7 @@ def _tetlayer(coords0, coords1, indices, coord_count, elevations, backend, /):
     A property may carry more elevations than the geometry has surfaces, and the
     way those interpolate is to fill the *stack*: every layer is the triangle
     surface `PrismMesh.elevation` gives at that elevation, and the tetrahedra are
-    `prism_tetrahedra`'s fan between each pair of adjacent layers. A position's
+    `_prism_tetrahedra`'s fan between each pair of adjacent layers. A position's
     height then falls between two layers, and those are the two layers the
     tetrahedron it lies in has for corners --- so the blend the property wants is
     the one the tetrahedral methods already give, at whatever order they are
@@ -518,12 +518,12 @@ def _tetlayer(coords0, coords1, indices, coord_count, elevations, backend, /):
     corners = concatenate([coords0 * (1.0 - t) + coords1 * t for t in steps],
                           axis=1)
     layers = int(steps.size)
-    topo = TetTopology(prism_tetrahedra(indices, layers, coord_count),
+    topo = TetTopology(_prism_tetrahedra(indices, layers, coord_count),
                        coord_count=layers * int(coord_count), backend=backend)
     return TetMesh(corners, topo, backend=backend)
 
 
-def prism_layer_values(values, indices, coord_count, /):
+def _prism_layer_values(values, indices, coord_count, /):
     """The values a stack of layers gives its vertices.
 
     Parameters

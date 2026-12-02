@@ -18,9 +18,9 @@ from numpy import (allclose, asarray, eye, meshgrid, ones, stack, zeros)
 import unittest
 from unittest import TestCase
 
-from euclib.ops._smooth import (boundary_vertices, cotangents, mass,
-                                smooth, smooth_values, smoothing_kernel,
-                                stiffness)
+from euclib.ops._smooth import (_boundary_vertices, _cotangents, _mass,
+                                smooth, _smooth_values, _smoothing_kernel,
+                                _stiffness)
 from euclib.types import TriMesh, TriTopology
 from euclib.utils import simplex_measures
 
@@ -57,14 +57,14 @@ class TestTheCotangents(TestCase):
         # Right-angled at the origin, so that corner's cotangent is zero and the
         # two at forty-five degrees are one.
         (coords, indices) = _right_triangle()
-        self.assertTrue(allclose(cotangents(coords, indices).ravel(), [0, 1, 1]))
+        self.assertTrue(allclose(_cotangents(coords, indices).ravel(), [0, 1, 1]))
 
     def test_a_flat_triangle_does_not_divide_by_zero(self):
         # Three collinear points: the sine is zero and the cotangent is not
         # defined, but nothing should be a NaN.
         coords = asarray([[0., 1., 2.], [0., 0., 0.]])
         indices = asarray([[0], [1], [2]])
-        self.assertFalse(bool((cotangents(coords, indices) != cotangents(
+        self.assertFalse(bool((_cotangents(coords, indices) != _cotangents(
             coords, indices)).any()))
 
 
@@ -75,11 +75,11 @@ class TestTheOperators(TestCase):
         # Every row sums to zero, which is what a Laplacian does to a constant
         # field.
         (coords, indices) = _square()
-        self.assertTrue(allclose(stiffness(coords, indices).sum(axis=1), 0.0))
+        self.assertTrue(allclose(_stiffness(coords, indices).sum(axis=1), 0.0))
 
     def test_the_stiffness_is_symmetric(self):
         (coords, indices) = _square()
-        L = stiffness(coords, indices)
+        L = _stiffness(coords, indices)
         self.assertEqual(int((L - L.T).nnz), 0)
 
     def test_the_mass_is_the_area_the_mesh_covers(self):
@@ -87,7 +87,7 @@ class TestTheOperators(TestCase):
         # several, so this is the test that catches an accumulation which keeps
         # only the last of a repeated index.
         (coords, indices) = _square()
-        M = mass(coords, indices)
+        M = _mass(coords, indices)
         self.assertAlmostEqual(float(M.sum()),
                                float(asarray(simplex_measures(coords,
                                                               indices)).sum()),
@@ -97,11 +97,11 @@ class TestTheOperators(TestCase):
         # Meyer's mixed area exists so that this holds on an obtuse triangle,
         # where the plain Voronoi area goes negative.
         (coords, indices) = _square()
-        self.assertTrue(bool((mass(coords, indices).diagonal() > 0).all()))
+        self.assertTrue(bool((_mass(coords, indices).diagonal() > 0).all()))
 
     def test_the_mass_of_one_triangle_is_its_area(self):
         (coords, indices) = _right_triangle()
-        self.assertAlmostEqual(float(mass(coords, indices).sum()), 0.5,
+        self.assertAlmostEqual(float(_mass(coords, indices).sum()), 0.5,
                                places=12)
 
 class TestTheSmoothingStep(TestCase):
@@ -116,31 +116,31 @@ class TestTheSmoothingStep(TestCase):
         for fix in (True, False):
             with self.subTest(fixboundary=fix):
                 self.assertTrue(allclose(
-                    smooth_values(asarray([5.0] * coords.shape[1]), coords, indices,
+                    _smooth_values(asarray([5.0] * coords.shape[1]), coords, indices,
                            fixboundary=fix), 5.0))
 
     def test_a_linear_field_is_preserved(self):
         # The cotangent Laplacian is linear-precise: a plane through the mesh is
         # already harmonic, so smoothing leaves it exactly alone.
         (coords, indices) = _square()
-        self.assertTrue(allclose(smooth_values(coords[0], coords, indices),
+        self.assertTrue(allclose(_smooth_values(coords[0], coords, indices),
                                  coords[0]))
-        self.assertTrue(allclose(smooth_values(coords[1], coords, indices),
+        self.assertTrue(allclose(_smooth_values(coords[1], coords, indices),
                                  coords[1]))
 
     def test_a_bump_moves_toward_its_neighbours(self):
         (coords, indices) = _square()
         bump = (coords[0] - 1.5) ** 2 + (coords[1] - 1.5) ** 2
-        inside = ~boundary_vertices(indices)
+        inside = ~_boundary_vertices(indices)
         # Its minimum is at the middle; smoothing pulls it up toward the rim.
-        self.assertTrue(float(smooth_values(bump, coords, indices)[inside].min())
+        self.assertTrue(float(_smooth_values(bump, coords, indices)[inside].min())
                         > float(bump[inside].min()))
 
     def test_a_larger_step_smooths_more(self):
         (coords, indices) = _square()
         bump = (coords[0] - 1.5) ** 2 + (coords[1] - 1.5) ** 2
-        inside = ~boundary_vertices(indices)
-        amounts = [float(smooth_values(bump, coords, indices, loglambda=lam
+        inside = ~_boundary_vertices(indices)
+        amounts = [float(_smooth_values(bump, coords, indices, loglambda=lam
                                 )[inside].mean()) for lam in (-6, -2, 0, 2)]
         self.assertEqual(amounts, sorted(amounts))
 
@@ -149,26 +149,26 @@ class TestTheSmoothingStep(TestCase):
         # goes to zero.
         (coords, indices) = _square()
         bump = (coords[0] - 1.5) ** 2 + (coords[1] - 1.5) ** 2
-        implicit = smooth_values(bump, coords, indices, loglambda=-8)
-        explicit = smooth_values(bump, coords, indices, loglambda=-8,
+        implicit = _smooth_values(bump, coords, indices, loglambda=-8)
+        explicit = _smooth_values(bump, coords, indices, loglambda=-8,
                           method='explicit')
         self.assertTrue(allclose(implicit, explicit, atol=1e-5))
 
     def test_the_boundary_keeps_its_values_by_default(self):
         (coords, indices) = _square()
-        rim = boundary_vertices(indices)
+        rim = _boundary_vertices(indices)
         # A bump, not a plane: the Laplacian preserves planes exactly, so a
         # plane would leave every vertex unchanged and the second assertion
         # below would prove nothing.
         before = (coords[0] - 1.5) ** 2 + (coords[1] - 1.5) ** 2
-        after = smooth_values(before, coords, indices)
+        after = _smooth_values(before, coords, indices)
         self.assertTrue(allclose(after[rim], before[rim]))
         self.assertFalse(allclose(after[~rim], before[~rim]))
 
     def test_an_unknown_method_is_refused(self):
         (coords, indices) = _square()
         with self.assertRaises(ValueError):
-            smooth_values(coords[0], coords, indices, method='spectral')
+            _smooth_values(coords[0], coords, indices, method='spectral')
 
 class TestTheSmoothOperation(TestCase):
     '''The entry point: a name or an array in, a `Property` out.'''
@@ -234,7 +234,7 @@ class TestTheBoundary(TestCase):
 
     def test_a_triangle_mesh_s_boundary_is_its_edges(self):
         (_, indices) = _square()
-        b = boundary_vertices(indices)
+        b = _boundary_vertices(indices)
         # The rim of a four by four grid of points, and not the interior four.
         self.assertEqual(int(b.sum()), 12)
 
@@ -243,14 +243,14 @@ class TestTheBoundary(TestCase):
         # shared by at least three tetrahedra. The boundary is the faces used
         # once, and every vertex of this cube touches one.
         (_, indices) = _cube()
-        self.assertEqual(int(boundary_vertices(indices).sum()), 8)
+        self.assertEqual(int(_boundary_vertices(indices).sum()), 8)
 
     def test_a_single_tetrahedron_has_all_its_vertices_on_its_boundary(self):
-        self.assertEqual(int(boundary_vertices(asarray([[0], [1], [2], [3]]))
+        self.assertEqual(int(_boundary_vertices(asarray([[0], [1], [2], [3]]))
                              .sum()), 4)
 
     def test_a_point_cloud_is_all_boundary(self):
-        self.assertEqual(int(boundary_vertices(asarray([[0, 1, 2]])).sum()), 3)
+        self.assertEqual(int(_boundary_vertices(asarray([[0, 1, 2]])).sum()), 3)
 
 class TestTheImageKernels(TestCase):
     '''The kernels a grid smooths with.'''
@@ -258,12 +258,12 @@ class TestTheImageKernels(TestCase):
     def test_the_gaussian_reaches_three_sigma(self):
         for sigma in (0.5, 1.0, 2.0, 3.0):
             with self.subTest(sigma=sigma):
-                (weights, radius) = smoothing_kernel('gaussian', sigma)
+                (weights, radius) = _smoothing_kernel('gaussian', sigma)
                 self.assertEqual(radius, max(1, int(round(3.0 * sigma))))
                 self.assertAlmostEqual(float(weights.sum()), 1.0, places=12)
 
     def test_the_box_is_a_half_width_of_sigma(self):
-        (weights, radius) = smoothing_kernel('box', 2.0)
+        (weights, radius) = _smoothing_kernel('box', 2.0)
         self.assertEqual(radius, 2)
         self.assertTrue(allclose(weights, 0.2))
 
@@ -271,16 +271,16 @@ class TestTheImageKernels(TestCase):
         # The radius floors at one, but the sampled gaussian is already a delta
         # at that width, so a tiny sigma smooths by nothing rather than by a
         # three-point average.
-        (weights, _) = smoothing_kernel('gaussian', 0.1)
+        (weights, _) = _smoothing_kernel('gaussian', 0.1)
         self.assertTrue(allclose(weights, [0.0, 1.0, 0.0], atol=1e-9))
 
     def test_every_kernel_reaches_the_same_distance(self):
         # `sigma` must mean one thing: the bilateral used to truncate where the
         # separable kernels round, so sigma 1.5 reached four cells in one and
         # six in the other.
-        from euclib.ops._smooth import smooth_bilateral
-        (_, separable) = smoothing_kernel('gaussian', 1.5)
-        source = inspect.getsource(smooth_bilateral)
+        from euclib.ops._smooth import _smooth_bilateral
+        (_, separable) = _smoothing_kernel('gaussian', 1.5)
+        source = inspect.getsource(_smooth_bilateral)
         self.assertIn('around(3.0 * float(sigma))', source)
 
     def test_an_image_constant_survives_every_kernel(self):
@@ -312,7 +312,7 @@ class TestTheTensorPath(TestCase):
         (coords, indices) = _square()
         bump = (coords[0] - 1.5) ** 2 + (coords[1] - 1.5) ** 2
         held = torch.tensor(bump, dtype=torch.float64, requires_grad=True)
-        out = smooth_values(held, coords, indices)
+        out = _smooth_values(held, coords, indices)
         self.assertTrue(bool(out.requires_grad))
         out.sum().backward()
         self.assertIsNotNone(held.grad)
@@ -324,8 +324,8 @@ class TestTheTensorPath(TestCase):
         bump = (coords[0] - 1.5) ** 2 + (coords[1] - 1.5) ** 2
         held = torch.tensor(bump, dtype=torch.float64)
         self.assertTrue(allclose(
-            asarray(smooth_values(held, coords, indices)).ravel(),
-            asarray(smooth_values(bump, coords, indices)).ravel(), atol=1e-10))
+            asarray(_smooth_values(held, coords, indices)).ravel(),
+            asarray(_smooth_values(bump, coords, indices)).ravel(), atol=1e-10))
 
 class TestTheTetrahedralOperator(TestCase):
     '''The Laplacian on a solid, which the cotangent formula does not give.
@@ -340,7 +340,7 @@ class TestTheTetrahedralOperator(TestCase):
 
     def test_the_operator_has_the_shape_a_laplacian_must(self):
         (coords, indices) = self._cube()
-        L = stiffness(coords, indices)
+        L = _stiffness(coords, indices)
         D = np.asarray(L.todense())
         self.assertTrue(np.allclose(D.sum(axis=1), 0), "rows must sum to zero")
         self.assertTrue(np.allclose(D, D.T), "it must be symmetric")
@@ -352,7 +352,7 @@ class TestTheTetrahedralOperator(TestCase):
         for fix in (True, False):
             with self.subTest(fixboundary=fix):
                 self.assertTrue(allclose(
-                    smooth_values(asarray([5.0] * coords.shape[1]), coords,
+                    _smooth_values(asarray([5.0] * coords.shape[1]), coords,
                                   indices, fixboundary=fix), 5.0))
 
     def test_a_plane_is_preserved_only_when_the_boundary_is_held(self):
@@ -361,9 +361,9 @@ class TestTheTetrahedralOperator(TestCase):
         # plane does not satisfy --- so it moves, and that is not a defect.
         (coords, indices) = self._cube()
         plane = coords[0].copy()
-        self.assertTrue(allclose(smooth_values(plane, coords, indices), plane))
+        self.assertTrue(allclose(_smooth_values(plane, coords, indices), plane))
         self.assertFalse(allclose(
-            smooth_values(plane, coords, indices, fixboundary=False), plane))
+            _smooth_values(plane, coords, indices, fixboundary=False), plane))
         # ...and the boundary is what moves: every vertex of this cube is on it.
-        self.assertTrue(bool(boundary_vertices(indices).all()))
+        self.assertTrue(bool(_boundary_vertices(indices).all()))
 

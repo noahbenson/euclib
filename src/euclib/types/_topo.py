@@ -274,7 +274,7 @@ class TriTopology(SimplexTopology):
         return check_simplex_loc(self.Loc, self.local_dim, locs)
 
 
-def prism_tetrahedra(indices, layers, coord_count, /):
+def _prism_tetrahedra(indices, layers, coord_count, /):
     """The tetrahedra that fill a stack of prism surfaces.
 
     A prism --- two triangles whose corners are joined --- splits into three
@@ -468,7 +468,7 @@ class PrismTopology(TriTopology):
             coordinates, with the second surface's coordinates following the
             first's.
         '''
-        return prism_tetrahedra(indices, n_sides, coord_count)
+        return _prism_tetrahedra(indices, n_sides, coord_count)
 
     @calc('tettopo')
     def proc_tettopo(indices, coord_count, n_sides, tetrahedra, backend):
@@ -478,7 +478,7 @@ class PrismTopology(TriTopology):
         a pair of triangle surfaces, so its tetrahedra run from one to the
         other. A *property* may carry more elevations than the geometry has
         surfaces --- see `PrismMesh.tetlayer` --- and a stack of them is filled
-        the same way, layer by layer, which is what `prism_tetrahedra` does for
+        the same way, layer by layer, which is what `_prism_tetrahedra` does for
         any number of layers. This is the two-surface case of it, given as a
         topology a `TetMesh` can be built on.
 

@@ -248,7 +248,7 @@ _TOLERANCE = 1e-9
 _MAX_SLOTS = 4096
 
 
-def project_onto_face_paired(face, query):
+def _project_onto_face_paired(face, query):
     '''Projects each query onto the affine hull of its own face.
 
     This is ``project_onto_face`` for the case where every query has a
@@ -306,7 +306,7 @@ def project_onto_face_paired(face, query):
     return (weight, inside, d2)
 
 
-def simplex_points(coords, indices, index, weight):
+def _simplex_points(coords, indices, index, weight):
     '''Returns the position within each named simplex at the given weights.
 
     Parameters
@@ -368,7 +368,7 @@ def _closest_simplex_slot(coords, indices, choose, query):
     best_w = zeros((k1, total))
     for s in range(1, k1 + 1):
         for mem in combinations(range(k1), s):
-            (weight, inside, d2) = project_onto_face_paired(
+            (weight, inside, d2) = _project_onto_face_paired(
                 corners[:, list(mem)], query)
             # The comparison is part of the *selection*, so it is taken as
             # arrays: a distance may be a tensor when the coordinates are, and a
@@ -1596,7 +1596,7 @@ def closest_prism(coords0, coords1, indices, tetrahedra, query,
     # keeps a position outside a prism from being answered with its own
     # extrapolation: the parameterization can be inverted just as well for a
     # position beyond the prism as for one within it.
-    wanted = simplex_points(merged, tetrahedra, tet, w)
+    wanted = _simplex_points(merged, tetrahedra, tet, w)
     # (2) The first estimate: each tetrahedron corner is a prism corner, and the
     # prism corners have known local coordinates --- (0,0,at the first surface)
     # for the first, (1,0,...) for the second, and (0,1,...) for the third.

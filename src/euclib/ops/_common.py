@@ -24,7 +24,7 @@ from numpy import asarray
 from immlib import math as imath, to_array
 
 from ..abc import Geometry, as_query
-from ._cross import positions_of
+from ._transfer import positions_of
 
 
 # Constants ##################################################################

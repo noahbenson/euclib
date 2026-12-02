@@ -63,7 +63,7 @@ from ..abc import SimplexGeometry, as_coords, is_loc, supported_interp
 from ..abc._property import (
     normalize_border,
     INTERP_SUPPORTED, UNSET, normalize_interp)
-from . import _ct, _grid, _ps
+from . import _bspline, _clough_tocher, _powell_sabin
 from ._geom import Grid, SegPath, TetMesh, TriMesh
 
 
@@ -264,16 +264,16 @@ def _interp_prism_stack(geom, prop, loc, method, order, name, /, **kw):
     array-like
         The values, with the property's channel dimensions leading.
     '''
-    from ._geom import prism_layer_values
+    from ._geom import _prism_layer_values
     elevations = asarray(geom.elevations[name])
     stack = geom.tetlayer(elevations)
     # The values are per triangle, per elevation, per corner; the stack's
     # vertices are per coordinate, so they are distributed onto it.
-    values = prism_layer_values(asarray(prop.value), geom.topo.indices,
+    values = _prism_layer_values(asarray(prop.value), geom.topo.indices,
                                 _stack_coord_count(stack, elevations))
     # The stack's coordinates are one flat axis rather than a layer and a
     # coordinate --- layer `k`'s vertex `i` is `k * count + i`, which is the
-    # order `_tetlayer` builds them in and `prism_tetrahedra` reads them in.
+    # order `_tetlayer` builds them in and `_prism_tetrahedra` reads them in.
     values = im.mag(im.reshape(values, values.shape[:-2] + (-1,)))
     carried = stack.withprop(PRISM_STACK_NAME, values)
     where = geom.to_global(loc)
@@ -1150,7 +1150,7 @@ def triangle_fit(geom, loc, values, corners, gradient, order, /, *,
     # in both directions --- a tensor will not go into an array made as numpy,
     # and a numpy value will not go into a tensor.
     (values, gradient, _) = im.promote(values, gradient, geom.coords)
-    control = _grid._zeros_for(
+    control = _bspline._zeros_for(
         values, (len(powers),) + tuple(values.shape[:-2]) + (q,))
     # The corners hold their own values, and each edge holds the
     # one-dimensional fit of its two ends.
@@ -1257,7 +1257,7 @@ def tetrahedron_fit(geom, loc, values, corners, gradient, order, /, *,
     # in both directions --- a tensor will not go into an array made as numpy,
     # and a numpy value will not go into a tensor.
     (values, gradient, _) = im.promote(values, gradient, geom.coords)
-    control = _grid._zeros_for(
+    control = _bspline._zeros_for(
         values, (len(powers),) + tuple(values.shape[:-2]) + (q,))
     # The corners hold their own values, and each edge holds the
     # one-dimensional fit of its two ends.
@@ -1527,7 +1527,7 @@ def polynomial_fit(geom, loc, values, corners, gradient, order, /, *,
     # element is enough to read them all.
     (elements, back) = unique(index, return_inverse=True)
     if elements.size == 0:
-        return _grid._zeros_for(im.promote(values, weight)[0],
+        return _bspline._zeros_for(im.promote(values, weight)[0],
                                 channels + (0,))
     (_, first) = unique(back, return_index=True)
     here = geom.topo.indices[:, elements]                  # (K+1, E)
@@ -1613,12 +1613,12 @@ def clough_tocher_fit(geom, loc, values, corners, slopes, order, /, *,
     patch. Its twelve numbers are the value and the gradient at each corner and
     the derivative across each edge at its midpoint, and they determine a
     piecewise cubic that is C1 across the edges the pieces share. The
-    construction is in ``euclib.types._ct``, with the derivation on the method's
+    construction is in ``euclib.types._clough_tocher``, with the derivation on the method's
     documentation page.
 
     Three of the twelve numbers are per *edge* and a `Property` carries its data
     per coordinate, so they are estimated from the mesh --- see
-    ``_ct.edge_data``, which averages what the triangles sharing an edge say the
+    ``_clough_tocher.edge_data``, which averages what the triangles sharing an edge say the
     derivative is, and which makes them agree because a cross-derivative along
     an edge is a quadratic whose ends are pinned by the corner gradients.
 
@@ -1675,7 +1675,7 @@ def clough_tocher_fit(geom, loc, values, corners, slopes, order, /, *,
         [im.reshape(whole, (width, coords.shape[1])),
          im.reshape(slopes, (width, dim * coords.shape[1]))], axis=-1),
         (width, coords.shape[1] + dim * coords.shape[1]))
-    across = (_ct.edge_data_many(coords, asarray(geom.topo.indices),
+    across = (_clough_tocher.edge_data_many(coords, asarray(geom.topo.indices),
                                  mean, stacked)                # (C, E)
               if tensor_coords else
               _operator_product(operator, stacked, width))
@@ -1703,33 +1703,33 @@ def clough_tocher_fit(geom, loc, values, corners, slopes, order, /, *,
     # numpy result could not hold a tensor. It is promoted apart from ``like``
     # for that reason --- the numbers the element reads hold the data, which are
     # arrays in this case, and promoting those too would refuse them.
-    res = _grid._zeros_for(
+    res = _bspline._zeros_for(
         im.promote(whole, slopes, weight, geom.coords)[0],
         channels + (index.shape[0],))
     if derivative:
         # Two axes for a gradient --- the element's own --- and four for a
         # hessian: two in and two out, in the channel order a value has.
         lead = (2,) if derivative == 1 else (2, 2)
-        res_d = _grid._zeros_for(
+        res_d = _bspline._zeros_for(
             im.promote(whole, slopes, weight, geom.coords)[0],
             lead + channels + (index.shape[0],))
     # One solve for every element these positions touch, rather than one per
     # element: the basis is a (53, 30) least-squares system whose *assembly*
     # costs six hundred pseudo-inverses, and a fit that touched five thousand
     # elements spent two and a half minutes in this. The batched build is the
-    # same rows for the whole mesh at once --- see `_ct.basis_many`, which a test
-    # holds to `_ct.basis` triangle by triangle.
+    # same rows for the whole mesh at once --- see `_clough_tocher.basis_many`, which a test
+    # holds to `_clough_tocher.basis` triangle by triangle.
     # Through immlib's permutation: `Tensor.transpose` takes two axes where
     # numpy's takes a permutation, so the numpy spelling is a trap on a
     # tensor's coordinates --- which is exactly the case this is for.
-    bases = _ct.basis_many(
+    bases = _clough_tocher.basis_many(
         im.mag(im.permute(coords[:, indices[:, elements]], (2, 0, 1))))
     for (slot, element) in enumerate(elements):
         here = indices[:, element]
         # The twelve numbers, in the order the element's rows are built: a
         # value and two gradient components for each corner in turn, and then
         # the derivative across each of its three edges.
-        numbers = _grid._zeros_for(like, (width, 12))
+        numbers = _bspline._zeros_for(like, (width, 12))
         for vertex in range(3):
             numbers[:, 3 * vertex] = im.mag(im.reshape(
                 values[(Ellipsis, vertex, first[slot])], width))
@@ -1738,7 +1738,7 @@ def clough_tocher_fit(geom, loc, values, corners, slopes, order, /, *,
             # triangle is in a plane or in space. A component of the gradient in
             # a coordinate direction is only this when the edge runs along that
             # axis.
-            for (place, other) in enumerate(_ct.neighbours_of(vertex)):
+            for (place, other) in enumerate(_clough_tocher.neighbours_of(vertex)):
                 along = (coords[:, here[other]]
                          - coords[:, here[vertex]]).reshape(dim)
                 numbers[:, 3 * vertex + 1 + place] = im.mag(im.reshape(
@@ -1751,7 +1751,7 @@ def clough_tocher_fit(geom, loc, values, corners, slopes, order, /, *,
         # controls they give these numbers.
         controls = im.mag(im.matmul(numbers, bases[slot].T))
         rows = flatnonzero(back == slot)
-        (pieces, inside) = _ct.sub_weights(weight[:, rows])
+        (pieces, inside) = _clough_tocher.sub_weights(weight[:, rows])
         for k in range(3):
             at = flatnonzero(pieces == k)
             if at.size == 0:
@@ -1761,9 +1761,9 @@ def clough_tocher_fit(geom, loc, values, corners, slopes, order, /, *,
                 # through the map to the triangle's --- which `free_map` gives,
                 # a step in the triangle's *j*th free weight moving the piece's
                 # *i*th by its `[i, j]`.
-                d = _ct.evaluate_gradient(controls[:, k * 10:(k + 1) * 10],
+                d = _clough_tocher.evaluate_gradient(controls[:, k * 10:(k + 1) * 10],
                                           inside[at].T)      # (2, C..., n)
-                free = _ct.free_map(k)
+                free = _clough_tocher.free_map(k)
                 flat = im.reshape(d, (2, -1, at.size))
                 if derivative == 1:
                     res_d[(Ellipsis, rows[at])] = im.mag(im.reshape(
@@ -1773,7 +1773,7 @@ def clough_tocher_fit(geom, loc, values, corners, slopes, order, /, *,
                     # The congruence `free^T H free`, the map from a position
                     # to a local coordinate being affine.
                     h = im.reshape(
-                        _ct.evaluate_hessian(controls[:, k * 10:(k + 1) * 10],
+                        _clough_tocher.evaluate_hessian(controls[:, k * 10:(k + 1) * 10],
                                              inside[at].T),
                         (2, 2, -1, at.size))
                     step = im.einsum('ia,ijcn->ajcn', free, h)
@@ -1781,7 +1781,7 @@ def clough_tocher_fit(geom, loc, values, corners, slopes, order, /, *,
                         im.einsum('ajcn,jb->abcn', step, free),
                         (2, 2) + channels + (at.size,)))
                 continue
-            got = im.mag(_ct.evaluate(controls[:, k * 10:(k + 1) * 10],
+            got = im.mag(_clough_tocher.evaluate(controls[:, k * 10:(k + 1) * 10],
                                       inside[at].T))
             # The magnitude, because immlib's ``reshape`` hands back a quantity
             # and a tensor will not hold one.
@@ -1799,7 +1799,7 @@ def powell_sabin_fit(geom, loc, values, corners, slopes, order, /, *,
     and each sixth carries a quadratic Bezier patch. Its nine numbers are the
     value at each corner and the derivative there along each of the triangle's
     two edges, and they determine a piecewise quadratic that is C1 across the
-    edges the pieces share. The construction is in ``euclib.types._ps``, with the
+    edges the pieces share. The construction is in ``euclib.types._powell_sabin``, with the
     derivation on the method's documentation page.
 
     **It needs nothing else.** The Clough-Tocher element's twelve numbers include
@@ -1846,14 +1846,14 @@ def powell_sabin_fit(geom, loc, values, corners, slopes, order, /, *,
     # numpy result could not hold a tensor. It is promoted apart from ``like``
     # for that reason --- the numbers the element reads hold the data, which are
     # arrays in this case, and promoting those too would refuse them.
-    res = _grid._zeros_for(
+    res = _bspline._zeros_for(
         im.promote(whole, slopes, weight, geom.coords)[0],
         channels + (index.shape[0],))
     if derivative:
         # Two axes for a gradient --- the element's own --- and four for a
         # hessian: two in and two out, in the channel order a value has.
         lead = (2,) if derivative == 1 else (2, 2)
-        res_d = _grid._zeros_for(
+        res_d = _bspline._zeros_for(
             im.promote(whole, slopes, weight, geom.coords)[0],
             lead + channels + (index.shape[0],))
     for (slot, element) in enumerate(elements):
@@ -1870,15 +1870,15 @@ def powell_sabin_fit(geom, loc, values, corners, slopes, order, /, *,
                 im.subtract(coords[:, here[two]], coords[:, here[one]]),
                 im.subtract(coords[:, here[two]], coords[:, here[one]]))))
             for (one, two) in ((1, 2), (2, 0), (0, 1))]))
-        centre = _ps.centre_weights(sides)
+        centre = _powell_sabin.centre_weights(sides)
         # The nine numbers, in the order the element reads them: for each corner,
         # its value and the derivative along each of the triangle's two edges
         # from it.
-        numbers = _grid._zeros_for(like, (width, 9))
+        numbers = _bspline._zeros_for(like, (width, 9))
         for vertex in range(3):
             numbers[:, 3 * vertex] = im.mag(im.reshape(
                 values[(Ellipsis, vertex, first[slot])], width))
-            for (place, other) in enumerate(_ps.neighbours_of(vertex)):
+            for (place, other) in enumerate(_powell_sabin.neighbours_of(vertex)):
                 along = (coords[:, here[other]]
                          - coords[:, here[vertex]]).reshape(dim)
                 numbers[:, 3 * vertex + 1 + place] = im.mag(im.reshape(
@@ -1889,10 +1889,10 @@ def powell_sabin_fit(geom, loc, values, corners, slopes, order, /, *,
         # the element's own numpy basis would reach numpy's reflected operator;
         # and the piece's value and its assignment through the magnitude, since
         # immlib hands back a quantity and a tensor will not hold one.
-        ordinates = im.mag(im.matmul(numbers, _ps.basis(centre).T))
+        ordinates = im.mag(im.matmul(numbers, _powell_sabin.basis(centre).T))
         rows = flatnonzero(back == slot)
-        (pieces, inside) = _ps.sub_weights(weight[:, rows], centre)
-        for k in range(len(_ps.PIECES)):
+        (pieces, inside) = _powell_sabin.sub_weights(weight[:, rows], centre)
+        for k in range(len(_powell_sabin.PIECES)):
             at = flatnonzero(pieces == k)
             if at.size == 0:
                 continue
@@ -1902,10 +1902,10 @@ def powell_sabin_fit(geom, loc, values, corners, slopes, order, /, *,
                 # rows sum to one, so its free part --- what a step in one of
                 # the triangle's weights does to one of the piece's --- is the
                 # difference of its columns.
-                d = _ps.evaluate_gradient(ordinates[:, _ps.SLOTS[k]],
+                d = _powell_sabin.evaluate_gradient(ordinates[:, _powell_sabin.SLOTS[k]],
                                           inside[at].T)     # (2, C..., n)
-                m = asarray(im.mag(_ps.piece_map(
-                    _ps.split_places(centre), _ps.PIECES[k])))
+                m = asarray(im.mag(_powell_sabin.piece_map(
+                    _powell_sabin.split_places(centre), _powell_sabin.PIECES[k])))
                 # `w_i = sum_k M[i, k] L_k` with the third weight implied, so a
                 # step in the triangle's *j*th free weight moves the piece's
                 # *i*th by `M[i, j] - M[i, 2]`. The third *row* is not part of
@@ -1927,7 +1927,7 @@ def powell_sabin_fit(geom, loc, values, corners, slopes, order, /, *,
                     # coordinate being affine and so contributing no
                     # second-derivative term of its own.
                     h = im.reshape(
-                        _ps.evaluate_hessian(ordinates[:, _ps.SLOTS[k]],
+                        _powell_sabin.evaluate_hessian(ordinates[:, _powell_sabin.SLOTS[k]],
                                              inside[at].T),
                         (2, 2, -1, at.size))
                     step = im.einsum('ia,ijcn->ajcn', free, h)
@@ -1935,7 +1935,7 @@ def powell_sabin_fit(geom, loc, values, corners, slopes, order, /, *,
                         im.einsum('ajcn,jb->abcn', step, free),
                         (2, 2) + channels + (at.size,)))
                 continue
-            got = im.mag(_ps.evaluate(ordinates[:, _ps.SLOTS[k]], inside[at].T))
+            got = im.mag(_powell_sabin.evaluate(ordinates[:, _powell_sabin.SLOTS[k]], inside[at].T))
             res[(Ellipsis, rows[at])] = im.mag(
                 im.reshape(got, channels + (at.size,)))
     return res_d if derivative else res
@@ -2013,13 +2013,13 @@ def catmull_rom_fit(geom, loc, values, corners, slopes, order, /, *,
     (_, first) = unique(back, return_index=True)
     # Allocated in the backend of the values and the weights promoted together,
     # because the answer is a tensor when either is.
-    res = _grid._zeros_for(im.promote(whole, weight)[0],
+    res = _bspline._zeros_for(im.promote(whole, weight)[0],
                            whole.shape[:-1] + (index.shape[0],))
     if derivative:
         # One leading axis for a gradient, two for a hessian --- the same
         # convention the Bernstein fits use.
         lead = (1,) if derivative == 1 else (1, 1)
-        dres = _grid._zeros_for(im.promote(whole, weight)[0],
+        dres = _bspline._zeros_for(im.promote(whole, weight)[0],
                                 lead + whole.shape[:-1] + (index.shape[0],))
     for (slot, element) in enumerate(elements):
         (u, v) = (int(indices[0, element]), int(indices[1, element]))
@@ -2533,7 +2533,7 @@ def _estimate_gradient(coords, edges, values, order, /):
     # through the sparse operator, so it is where a tensor's coordinates have
     # to be able to reach --- and the result is assigned into both ways round.
     (values, coords) = im.promote(values, coords)
-    res = _grid._zeros_for(values, channels + (dim, count))
+    res = _bspline._zeros_for(values, channels + (dim, count))
     flat = im.mag(im.reshape(values, (width, count)))
     for (nodes, points, operator) in _gradient_blocks(coords, edges, order):
         rhs = im.mag(im.permute(flat[:, points], (1, 2, 0)))      # (B, M, C)
@@ -2728,7 +2728,7 @@ def _interp_grid(geom, prop, loc, method, order, border, /):
             # at a different degree -- and filters them here instead.
             (coefficients, first) = prop.prefiltered
         else:
-            (coefficients, first) = _grid.prefilter(values, shape, border,
+            (coefficients, first) = _bspline.prefilter(values, shape, border,
                                                     order)
         # Handed back as it is, like the values: the coefficients may be a tensor
         # that requires a gradient, and converting would both fail and lose it.
@@ -2856,11 +2856,11 @@ GRID_KERNELS = {
     # three. Giving it four and letting the kernel zero the far one is what
     # makes a single stencil work, and is why this one is wider than the basis
     # alone would suggest.
-    ('spline', 2): (_grid.bspline2, -1, 4),
-    ('spline', 3): (_grid.bspline3, -1, 4),
+    ('spline', 2): (_bspline.bspline2, -1, 4),
+    ('spline', 3): (_bspline.bspline3, -1, 4),
     # Lanczos reaches n samples either way, so its stencil is 2n wide.
-    ('lanczos', 2): (_grid.lanczos2, -1, 4),
-    ('lanczos', 3): (_grid.lanczos3, -2, 6),
+    ('lanczos', 2): (_bspline.lanczos2, -1, 4),
+    ('lanczos', 3): (_bspline.lanczos3, -2, 6),
 }
 
 #: The degrees a grid will fit a monomial basis at. Above linear, because at

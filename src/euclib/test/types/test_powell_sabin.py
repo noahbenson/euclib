@@ -1,11 +1,11 @@
 # -*- coding: utf-8 -*-
 ###############################################################################
-# euclib/test/types/test_ps.py
+# euclib/test/types/test_powell_sabin.py
 #
 # AI-ASSISTANCE NOTICE
 # This file was written with AI assistance and has not yet been carefully
 # reviewed by a human. Verify behaviour against the tests.
-'''Tests for the Powell-Sabin element in ``euclib.types._ps``.
+'''Tests for the Powell-Sabin element in ``euclib.types._powell_sabin``.
 
 The element is a piecewise quadratic on a triangle split into six, built from
 nine numbers: the value at each corner and the derivative there along each of
@@ -31,7 +31,7 @@ from unittest import TestCase
 
 import numpy as np
 
-from euclib.types import _ps
+from euclib.types import _powell_sabin
 
 
 # Fixtures ###################################################################
@@ -108,7 +108,7 @@ def numbers_of(corners, field, derivative, /):
     out = []
     for vertex in range(3):
         out.append(field(corners[:, vertex]))
-        for other in _ps.neighbours_of(vertex):
+        for other in _powell_sabin.neighbours_of(vertex):
             along = corners[:, other] - corners[:, vertex]
             out.append(float(derivative(corners[:, vertex]) @ along))
     return np.array(out)
@@ -119,15 +119,15 @@ def interpolate(corners, weights, numbers, /):
 
     ``numbers`` may carry any leading channels, and the answer carries them too.
     '''
-    centre = _ps.centre_weights(sides_of(corners))
-    ordinates = numbers @ _ps.basis(centre).T
-    (pieces, inside) = _ps.sub_weights(weights[:2], centre)
+    centre = _powell_sabin.centre_weights(sides_of(corners))
+    ordinates = numbers @ _powell_sabin.basis(centre).T
+    (pieces, inside) = _powell_sabin.sub_weights(weights[:2], centre)
     out = np.zeros(numbers.shape[:-1] + (weights.shape[1],))
-    for k in range(len(_ps.PIECES)):
+    for k in range(len(_powell_sabin.PIECES)):
         here = pieces == k
         if not here.any():
             continue
-        out[..., here] = _ps.evaluate(ordinates[..., _ps.SLOTS[k]],
+        out[..., here] = _powell_sabin.evaluate(ordinates[..., _powell_sabin.SLOTS[k]],
                                       inside[here].T)
     return out
 
@@ -151,15 +151,15 @@ class TestTheSplit(TestCase):
     no freedom left over.'''
 
     def test_the_ordinates_are_one_per_vertex_and_one_per_edge(self):
-        self.assertEqual(len(_ps.ORDINATES), 19)
-        self.assertEqual(len(set(_ps.ORDINATES)), 19)
-        self.assertEqual(len(_ps.PIECES), 6)
-        self.assertEqual(len(_ps.VERTICES), 7)
+        self.assertEqual(len(_powell_sabin.ORDINATES), 19)
+        self.assertEqual(len(set(_powell_sabin.ORDINATES)), 19)
+        self.assertEqual(len(_powell_sabin.PIECES), 6)
+        self.assertEqual(len(_powell_sabin.VERTICES), 7)
 
     def test_every_piece_is_a_half_edge_with_the_centre(self):
         seen = set()
-        for k in range(len(_ps.PIECES)):
-            piece = _ps.PIECES[k]
+        for k in range(len(_powell_sabin.PIECES)):
+            piece = _powell_sabin.PIECES[k]
             on_edge = [x for x in piece if x != 'Z']
             self.assertEqual(len(on_edge), 2)
             self.assertIn('Z', piece)
@@ -177,7 +177,7 @@ class TestTheSplit(TestCase):
         for centre in (np.array([1.0, 1.0, 1.0]), np.array([0.5, 0.3, 0.2]),
                        np.array([0.2, 0.5, 0.3]), np.array([0.7, 0.1, 0.2])):
             with self.subTest(centre=centre):
-                self.assertEqual(np.linalg.matrix_rank(_ps.basis(centre)), 9)
+                self.assertEqual(np.linalg.matrix_rank(_powell_sabin.basis(centre)), 9)
 
     def test_the_pieces_tile_the_triangle(self):
         # Every position within the triangle lands in a piece with three
@@ -185,18 +185,18 @@ class TestTheSplit(TestCase):
         # value the element gives is single-valued.
         rng = np.random.default_rng(0)
         parts = random_weights(rng, 500)
-        centre = _ps.centre_weights(np.array([1.3, 1.1, 1.5]))
-        (pieces, inside) = _ps.sub_weights(parts[:2], centre)
+        centre = _powell_sabin.centre_weights(np.array([1.3, 1.1, 1.5]))
+        (pieces, inside) = _powell_sabin.sub_weights(parts[:2], centre)
         self.assertTrue((inside > -1e-12).all())
         self.assertTrue(((pieces >= 0) & (pieces < 6)).all())
 
     def test_the_incenter_is_equidistant_from_the_three_edges(self):
         # What makes the centre the incenter, checked rather than assumed.
         corners = TILTED
-        point = corners @ _ps.centre_weights(sides_of(corners))
+        point = corners @ _powell_sabin.centre_weights(sides_of(corners))
         gaps = []
         for k in range(3):
-            (one, two) = _ps.neighbours_of(k)
+            (one, two) = _powell_sabin.neighbours_of(k)
             edge = corners[:, two] - corners[:, one]
             away = np.cross(edge, point - corners[:, one])
             gaps.append(np.linalg.norm(away) / np.linalg.norm(edge))

@@ -1435,7 +1435,7 @@ class SimplexGeometry(Geometry):
         # Imported here rather than at the top of the module: the types layer is
         # built on this one, so this module cannot import it at module scope.
         from ..types._interp import _gradient_operator, _neighbours
-        from ..types._ct import edge_mean, edge_operator
+        from ..types._clough_tocher import edge_mean, edge_operator
         if topo.order == 0:
             # A point cloud has no simplices to fit anything through, so it has
             # no interpolation data. Answering with none rather than failing: it

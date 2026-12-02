@@ -5,7 +5,7 @@
 # AI-ASSISTANCE NOTICE
 # This file was written with AI assistance and has not yet been carefully
 # reviewed by a human. Verify behaviour against the tests.
-'''Tests for the representation-crossing operations in ``euclib.ops._cross``.'''
+'''Tests for the representation-crossing operations in ``euclib.ops._transfer``.'''
 
 # Dependencies ###############################################################
 

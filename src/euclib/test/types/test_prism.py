@@ -20,7 +20,7 @@ from euclib.abc import is_geometry, is_simplex_topology
 from euclib.ops import contains, distance
 from euclib.types import (
     PrismMesh, PrismTopology, PrismLoc, TetMesh, TriMesh)
-from euclib.types._geom import prism_layer_values
+from euclib.types._geom import _prism_layer_values
 
 
 # Fixtures ###################################################################
@@ -78,7 +78,7 @@ class TestPrismTopology(TestCase):
         With uneven spacing, because real elevations are uneven, and that is the
         case a fixed layer size would get wrong.
         '''
-        from euclib.types._topo import prism_tetrahedra
+        from euclib.types._topo import _prism_tetrahedra
         lower = array([[0., 1., 0.], [0., 0., 1.], [0., 0., 0.]])
         volume = 0.5                       # a unit right triangle, one tall
 
@@ -91,7 +91,7 @@ class TestPrismTopology(TestCase):
                            array([0.0, 0.1, 0.2, 0.3, 1.0])):
             coords = concatenate([lower + array([[0.], [0.], [t]])
                                   for t in elevations], axis=1)
-            tets = prism_tetrahedra(array([[0], [1], [2]]), len(elevations), 3)
+            tets = _prism_tetrahedra(array([[0], [1], [2]]), len(elevations), 3)
             total = sum(tet_volume([coords[:, i] for i in column])
                         for column in asarray(tets).T.tolist())
             want = volume * (elevations[-1] - elevations[0])
@@ -132,7 +132,7 @@ class TestTheLayerCache(TestCase):
 
     A property may name more elevations than the geometry has surfaces, and
     interpolating one means filling the *stack* with tetrahedra --- one layer per
-    elevation, and `prism_tetrahedra`\'s fan between each pair. Then a position\'s
+    elevation, and `_prism_tetrahedra`\'s fan between each pair. Then a position\'s
     height falls between two layers, and those are the two layers the tetrahedron
     it lies in has for corners, so the blend the property wants comes out of the
     tetrahedral methods rather than from anything written for the purpose.
@@ -445,7 +445,7 @@ class TestTheValueDistribution(TestCase):
         return array([[[[1.0, 2.0, 3.0], [3.0, 4.0, 5.0]]]])
 
     def test_each_coordinate_takes_what_its_triangles_say(self):
-        got = asarray(prism_layer_values(self._values(), self.INDICES, 5))
+        got = asarray(_prism_layer_values(self._values(), self.INDICES, 5))
         self.assertEqual(got.shape, (1, 1, 5))
         # Coordinate 2 is named by both, with 3 either time.
         self.assertTrue(allclose(got.ravel(), [1.0, 2.0, 3.0, 4.0, 5.0]))
@@ -453,20 +453,20 @@ class TestTheValueDistribution(TestCase):
     def test_a_coordinate_two_triangles_disagree_about_is_averaged(self):
         values = self._values()
         values[0, 0, 1, 0] = 30.0            # now triangle 1 says 30 and 3
-        got = asarray(prism_layer_values(values, self.INDICES, 5))
+        got = asarray(_prism_layer_values(values, self.INDICES, 5))
         self.assertTrue(allclose(got.ravel(), [1.0, 2.0, 16.5, 4.0, 5.0]),
                         "the shared coordinate did not take the mean")
 
     def test_the_elevation_axis_is_carried_through(self):
         two = concatenate([self._values(), self._values() + 10.0], axis=1)
-        got = asarray(prism_layer_values(two, self.INDICES, 5))
+        got = asarray(_prism_layer_values(two, self.INDICES, 5))
         self.assertEqual(got.shape, (1, 2, 5))
         self.assertTrue(allclose(got[0, 0], [1.0, 2.0, 3.0, 4.0, 5.0]))
         self.assertTrue(allclose(got[0, 1], [11.0, 12.0, 13.0, 14.0, 15.0]))
 
     def test_the_channels_lead(self):
         chan = concatenate([self._values(), self._values() * 2.0], axis=0)
-        got = asarray(prism_layer_values(chan, self.INDICES, 5))
+        got = asarray(_prism_layer_values(chan, self.INDICES, 5))
         self.assertEqual(got.shape, (2, 1, 5))
         self.assertTrue(allclose(got[1, 0], [2.0, 4.0, 6.0, 8.0, 10.0]))
 

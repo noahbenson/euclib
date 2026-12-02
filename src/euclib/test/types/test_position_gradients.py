@@ -45,7 +45,7 @@ from numpy import zeros
 from numpy.linalg import norm
 
 import euclib as el
-from euclib.types import _ct, _ps
+from euclib.types import _clough_tocher, _powell_sabin
 
 
 # Helpers ####################################################################
@@ -130,7 +130,7 @@ class TestTheElementBasis(TestCase):
         '''
         torch = self._torch()
         rng = asarray([0.3, 0.25, 0.15])
-        for (name, mod) in (('the cubic', _ct), ('the quadratic', _ps)):
+        for (name, mod) in (('the cubic', _clough_tocher), ('the quadratic', _powell_sabin)):
             for weights in (rng, rng.reshape(3, 1)):
                 want = mag(mod.bernstein(weights))
                 got = mag(mod.bernstein(torch.tensor(weights, dtype=torch.float64)))
@@ -145,7 +145,7 @@ class TestTheElementBasis(TestCase):
         partition of unity is a property of *barycentric* weights and three
         arbitrary numbers sum to whatever they sum to.
         '''
-        for (name, mod) in (('the cubic', _ct), ('the quadratic', _ps)):
+        for (name, mod) in (('the cubic', _clough_tocher), ('the quadratic', _powell_sabin)):
             weights = array([0.4, 0.35])
             whole = append(weights, 1.0 - weights.sum())
             with self.subTest(element=name):
@@ -162,7 +162,7 @@ class TestTheElementBasis(TestCase):
         '''
         torch = self._torch()
         rng = arange(1.0, 16.0)
-        for (name, mod) in (('the cubic', _ct), ('the quadratic', _ps)):
+        for (name, mod) in (('the cubic', _clough_tocher), ('the quadratic', _powell_sabin)):
             size = 10 if name == 'the cubic' else 6
             coef = (rng[:size] / 7.0) - 1.0
             whole = array([0.42, 0.31, 0.27])
@@ -204,15 +204,15 @@ class TestThePieceWeights(TestCase):
     #: The incenter's weights, which the Powell-Sabin split is built from. It is
     #: side *lengths* the function wants, since the incenter's barycentric
     #: weights are the lengths of the sides opposite each corner.
-    CENTRE = mag(_ps.centre_weights(array([1.3, 1.1, 1.5])))
+    CENTRE = mag(_powell_sabin.centre_weights(array([1.3, 1.1, 1.5])))
 
     def pieces_of(self, mod, /):
-        if mod is _ct:
+        if mod is _clough_tocher:
             return lambda two: asarray(mod.sub_weights(two)[0])
         return lambda two: asarray(mod.sub_weights(two, self.CENTRE)[0])
 
     def scalar_of(self, mod, coef, /):
-        if mod is _ct:
+        if mod is _clough_tocher:
             return lambda two: float((mag(mod.sub_weights(two)[1]) * coef).sum())
         return lambda two: float(
             (mag(mod.sub_weights(two, self.CENTRE)[1]) * coef).sum())
@@ -225,11 +225,11 @@ class TestThePieceWeights(TestCase):
         for (i, value) in enumerate(rng):
             weights[0, i] = value
             weights[1, i] = rng[rng.size - 1 - i] / 2.0
-        for (name, mod) in (('the cubic', _ct), ('the quadratic', _ps)):
-            (want_pieces, want) = ((mod.sub_weights(weights) if mod is _ct
+        for (name, mod) in (('the cubic', _clough_tocher), ('the quadratic', _powell_sabin)):
+            (want_pieces, want) = ((mod.sub_weights(weights) if mod is _clough_tocher
                                     else mod.sub_weights(weights, self.CENTRE)))
             (got_pieces, got) = ((mod.sub_weights(
-                torch.tensor(weights, dtype=torch.float64)) if mod is _ct
+                torch.tensor(weights, dtype=torch.float64)) if mod is _clough_tocher
                 else mod.sub_weights(torch.tensor(weights, dtype=torch.float64),
                                      self.CENTRE)))
             with self.subTest(element=name):
@@ -245,8 +245,8 @@ class TestThePieceWeights(TestCase):
         them proves nothing --- the reason the check below is nonsymmetric.
         '''
         weights = array([[0.42], [0.31]])
-        for (name, mod) in (('the cubic', _ct), ('the quadratic', _ps)):
-            inside = (mod.sub_weights(weights)[1] if mod is _ct
+        for (name, mod) in (('the cubic', _clough_tocher), ('the quadratic', _powell_sabin)):
+            inside = (mod.sub_weights(weights)[1] if mod is _clough_tocher
                       else mod.sub_weights(weights, self.CENTRE)[1])
             with self.subTest(element=name):
                 self.assertLess(abs(float(mag(inside).sum()) - 1.0), 1e-14)
@@ -265,10 +265,10 @@ class TestThePieceWeights(TestCase):
         weights = array([[0.42, -0.35, 0.20],
                          [0.31, -0.28, 0.25]])
         coef = array([1.0, -0.5, 0.25])
-        for (name, mod) in (('the cubic', _ct), ('the quadratic', _ps)):
+        for (name, mod) in (('the cubic', _clough_tocher), ('the quadratic', _powell_sabin)):
             two = torch.tensor(weights.copy(), requires_grad=True,
                                dtype=torch.float64)
-            inside = (mod.sub_weights(two)[1] if mod is _ct
+            inside = (mod.sub_weights(two)[1] if mod is _clough_tocher
                       else mod.sub_weights(two, self.CENTRE)[1])
             (inside * torch.tensor(coef)).sum().backward()
             (worst, checked) = against_difference(

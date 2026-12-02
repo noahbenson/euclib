@@ -1,11 +1,11 @@
 # -*- coding: utf-8 -*-
 ###############################################################################
-# euclib/test/types/test_ct.py
+# euclib/test/types/test_clough_tocher.py
 #
 # AI-ASSISTANCE NOTICE
 # This file was written with AI assistance and has not yet been carefully
 # reviewed by a human. Verify behaviour against the tests.
-'''Tests for the Clough-Tocher element in ``euclib.types._ct``.
+'''Tests for the Clough-Tocher element in ``euclib.types._clough_tocher``.
 
 The element is a piecewise cubic on a triangle split into three, built from
 twelve numbers: the value and the gradient at each corner and the derivative
@@ -24,7 +24,7 @@ from unittest import TestCase
 
 import numpy as np
 
-from euclib.types import _ct
+from euclib.types import _clough_tocher
 
 
 # Fixtures ###################################################################
@@ -55,23 +55,23 @@ def numbers_of(triangle, field, derivative, /):
     out = []
     for vertex in range(3):
         out.append(field(triangle[:, vertex]))
-        for other in _ct.neighbours_of(vertex):
+        for other in _clough_tocher.neighbours_of(vertex):
             along = triangle[:, other] - triangle[:, vertex]
             out.append(float(derivative(triangle[:, vertex]) @ along))
     for k in range(3):
         middle = point_of(triangle, k, np.array([0.5, 0.5, 0.0]))
-        out.append(float(derivative(middle) @ _ct.across_vector(triangle, k)))
+        out.append(float(derivative(middle) @ _clough_tocher.across_vector(triangle, k)))
     return np.array(out)
 
 
 def point_of(triangle, k, w, /):
     '''The position the weights name within one of a triangle's pieces.'''
-    return _ct._corners(triangle, k) @ w
+    return _clough_tocher._corners(triangle, k) @ w
 
 
 def value_of(basis, numbers, k, w, /):
     '''The element's value, from its basis and a set of numbers.'''
-    return _ct.evaluate(basis[k * 10:(k + 1) * 10] @ numbers, w)
+    return _clough_tocher.evaluate(basis[k * 10:(k + 1) * 10] @ numbers, w)
 
 
 def weights(rng, /):
@@ -86,8 +86,8 @@ class TestTheReferenceElement(TestCase):
     '''The construction, on the triangle it is derived on.'''
 
     def setUp(self):
-        self.basis = _ct.basis()
-        self.triangle = _ct.REFERENCE
+        self.basis = _clough_tocher.basis()
+        self.triangle = _clough_tocher.REFERENCE
         self.rng = np.random.default_rng(0)
 
     def test_the_basis_is_twelve_functions_over_thirty_controls(self):
@@ -135,14 +135,14 @@ class TestTheReferenceElement(TestCase):
         numbers = numbers_of(self.triangle, QUADRATIC, QUADRATIC_GRADIENT)
         worst = 0.0
         for vertex in range(3):
-            (k, other) = _ct._holders(vertex)
+            (k, other) = _clough_tocher._holders(vertex)
             for s in np.linspace(0.0, 1.0, 25):
-                one = _ct.gradient(self.basis[k * 10:(k + 1) * 10] @ numbers,
-                                   _ct._corners(self.triangle, k),
-                                   _ct._weights_on_edge(k, vertex, s))
-                two = _ct.gradient(self.basis[other * 10:(other + 1) * 10] @ numbers,
-                                   _ct._corners(self.triangle, other),
-                                   _ct._weights_on_edge(other, vertex, s))
+                one = _clough_tocher.gradient(self.basis[k * 10:(k + 1) * 10] @ numbers,
+                                   _clough_tocher._corners(self.triangle, k),
+                                   _clough_tocher._weights_on_edge(k, vertex, s))
+                two = _clough_tocher.gradient(self.basis[other * 10:(other + 1) * 10] @ numbers,
+                                   _clough_tocher._corners(self.triangle, other),
+                                   _clough_tocher._weights_on_edge(other, vertex, s))
                 worst = max(worst, np.abs(one - two).max())
         self.assertLess(worst, 1e-12)
 
@@ -172,7 +172,7 @@ class TestTheEdgeEstimate(TestCase):
                             for i in range(coords.shape[1])]])[0]
         slopes = np.stack([QUADRATIC_GRADIENT(coords[:, i])
                            for i in range(coords.shape[1])], axis=-1)
-        found = _ct.edge_data(mesh, values, slopes)
+        found = _clough_tocher.edge_data(mesh, values, slopes)
         self.assertEqual(len(found), 5)
         worst = 0.0
         for ((i, j), got) in found.items():
@@ -180,7 +180,7 @@ class TestTheEdgeEstimate(TestCase):
             # These meshes are in the plane, so the direction across an edge
             # is the edge turned within that plane.
             want = float(QUADRATIC_GRADIENT(middle)
-                         @ _ct._across_of(coords, i, j,
+                         @ _clough_tocher._across_of(coords, i, j,
                                           np.array([0.0, 0.0, 1.0])))
             worst = max(worst, abs(got - want))
         self.assertLess(worst, 1e-12)
@@ -203,11 +203,11 @@ class TestTheEdgeEstimate(TestCase):
         gradients = np.stack([
             np.stack([slope(coords[:, i]) for i in range(count)], axis=-1)
             for slope in slopes])
-        found = _ct.edge_data(mesh, values, gradients)
+        found = _clough_tocher.edge_data(mesh, values, gradients)
         worst = 0.0
         for ((i, j), got) in found.items():
             middle = (coords[:, i] + coords[:, j]) / 2.0
-            across = _ct._across_of(coords, i, j,
+            across = _clough_tocher._across_of(coords, i, j,
                                     np.array([0.0, 0.0, 1.0]))
             with self.subTest(edge=(i, j)):
                 self.assertEqual(np.asarray(got).shape, (2,))
@@ -227,7 +227,7 @@ class TestTheEdgeEstimate(TestCase):
                             for i in range(coords.shape[1])]])[0]
         slopes = np.stack([CUBIC_GRADIENT(coords[:, i])
                            for i in range(coords.shape[1])], axis=-1)
-        found = _ct.edge_data(mesh, values, slopes)
+        found = _clough_tocher.edge_data(mesh, values, slopes)
         # The shared edge is the diagonal, between corners 1 and 2.
         self.assertIn((1, 2), found)
 
@@ -249,7 +249,7 @@ class TestTheSplit(TestCase):
             weights = rng.uniform(size=2)
             if weights.sum() > 1.0:
                 continue
-            (pieces, inside) = _ct.sub_weights(weights.reshape(2, 1))
+            (pieces, inside) = _clough_tocher.sub_weights(weights.reshape(2, 1))
             piece = int(pieces[0])
             seen.add(piece)
             with self.subTest(weights=weights.tolist()):
@@ -259,8 +259,8 @@ class TestTheSplit(TestCase):
                                 "a negative weight means the wrong piece")
                 # ...and they name the same position the triangle's do.
                 whole = np.append(weights, 1.0 - weights.sum())
-                corners = _ct._corners(_ct.REFERENCE, piece)
-                self.assertTrue(np.allclose(_ct.REFERENCE @ whole,
+                corners = _clough_tocher._corners(_clough_tocher.REFERENCE, piece)
+                self.assertTrue(np.allclose(_clough_tocher.REFERENCE @ whole,
                                             corners @ inside[0]))
         # All three pieces are reachable, or the test is only checking one.
         self.assertEqual(seen, {0, 1, 2})
@@ -280,7 +280,7 @@ class TestTheElementOnAnotherTriangle(TestCase):
     TRIANGLE = np.array([[0.0, 2.0, -0.5], [0.0, 0.5, 1.7]])
 
     def test_it_reproduces_a_quadratic_here_too(self):
-        basis = _ct.basis(self.TRIANGLE)
+        basis = _clough_tocher.basis(self.TRIANGLE)
         numbers = numbers_of(self.TRIANGLE, QUADRATIC, QUADRATIC_GRADIENT)
         rng = np.random.default_rng(5)
         worst = 0.0
@@ -342,7 +342,7 @@ class TestTheElementOnATriangleInSpace(TestCase):
         return np.linalg.pinv(along).T @ inplane
 
     def test_it_reproduces_a_quadratic_on_a_triangle_in_space(self):
-        basis = _ct.basis(self.TRIANGLE)
+        basis = _clough_tocher.basis(self.TRIANGLE)
         numbers = numbers_of(self.TRIANGLE, self.field, self.gradient)
         rng = np.random.default_rng(7)
         worst = 0.0
@@ -425,13 +425,13 @@ class TestTheEdgeOperator(TestCase):
         where = {}
         for here in corners_of:
             for (a, b) in ((0, 1), (1, 2), (2, 0)):
-                where.setdefault(_ct.edge_key(coords, here[a], here[b]),
+                where.setdefault(_clough_tocher.edge_key(coords, here[a], here[b]),
                                  len(where))
         edges = [None] * len(where)
         for (edge, row) in where.items():
             edges[row] = edge
         says = block_diag(
-            [csr_matrix(_ct.triangle_blocks(coords[:, here])[:, :9])
+            [csr_matrix(_clough_tocher.triangle_blocks(coords[:, here])[:, :9])
              for here in corners_of], format='csr')
         (rows_out, cols_out, data_out) = ([], [], [])
         for (t, here) in enumerate(corners_of):
@@ -441,7 +441,7 @@ class TestTheEdgeOperator(TestCase):
                 rows_out.append(base + 3 * vertex)
                 cols_out.append(corner)
                 data_out.append(1.0)
-                for (place, other) in enumerate(_ct.neighbours_of(vertex)):
+                for (place, other) in enumerate(_clough_tocher.neighbours_of(vertex)):
                     along = coords[:, here[other]] - coords[:, corner]
                     for m in range(dim):
                         rows_out.append(base + 3 * vertex + 1 + place)
@@ -452,7 +452,7 @@ class TestTheEdgeOperator(TestCase):
         (rows, columns) = ([], [])
         for (t, here) in enumerate(corners_of):
             for (e, (a, b)) in enumerate(((0, 1), (1, 2), (2, 0))):
-                rows.append(where[_ct.edge_key(coords, here[a], here[b])])
+                rows.append(where[_clough_tocher.edge_key(coords, here[a], here[b])])
                 columns.append(t * 3 + e)
         sharing = csr_matrix((np.ones(len(rows)), (rows, columns)),
                              shape=(len(where), triangles * 3))
@@ -464,7 +464,7 @@ class TestTheEdgeOperator(TestCase):
     def test_it_is_the_element_built_one_triangle_at_a_time(self):
         for side in (2, 3, 5, 8):
             (coords, indices) = self._mesh(side)
-            (fast, fast_edges, fast_rows) = _ct.edge_operator(coords, indices)
+            (fast, fast_edges, fast_rows) = _clough_tocher.edge_operator(coords, indices)
             (slow, slow_edges, slow_rows) = self._one_at_a_time(coords, indices)
             with self.subTest(triangles=indices.shape[1]):
                 # The identity of an edge is what a derivative across it is
@@ -486,7 +486,7 @@ class TestTheEdgeOperator(TestCase):
         if the shape matched too, so this says what the shape is.
         '''
         (coords, indices) = self._mesh(4)
-        (operator, edges, rows) = _ct.edge_operator(coords, indices)
+        (operator, edges, rows) = _clough_tocher.edge_operator(coords, indices)
         (dim, count) = coords.shape
         self.assertEqual(operator.shape[1], count + dim * count)
         self.assertEqual(operator.shape[0], len(edges))
@@ -526,8 +526,8 @@ class TestTheBatchedBasis(TestCase):
         rng = np.random.default_rng(11)
         for (count, dim) in ((1, 2), (7, 2), (7, 3), (40, 2), (30, 3)):
             triangles = self._triangles(count, dim, rng)
-            want = np.stack([_ct.basis(triangles[i]) for i in range(count)])
-            got = _ct.basis_many(triangles)
+            want = np.stack([_clough_tocher.basis(triangles[i]) for i in range(count)])
+            got = _clough_tocher.basis_many(triangles)
             with self.subTest(count=count, dim=dim):
                 self.assertEqual(got.shape, want.shape)
                 self.assertLess(np.abs(got - want).max(), 1e-12)
@@ -547,8 +547,8 @@ class TestTheBatchedBasis(TestCase):
         '''
         rng = np.random.default_rng(13)
         triangles = self._triangles(16, 2, rng, degenerate=True)
-        want = np.stack([_ct.basis(triangles[i]) for i in range(16)])
-        got = _ct.basis_many(triangles)
+        want = np.stack([_clough_tocher.basis(triangles[i]) for i in range(16)])
+        got = _clough_tocher.basis_many(triangles)
         self.assertLess(np.abs(got - want).max(), 1e-5)
 
     def test_the_basis_reproduces_the_numbers_it_reads(self):
@@ -563,9 +563,9 @@ class TestTheBatchedBasis(TestCase):
         '''
         rng = np.random.default_rng(12)
         triangles = self._triangles(12, 2, rng)
-        bases = _ct.basis_many(triangles)
+        bases = _clough_tocher.basis_many(triangles)
         for i in range(12):
-            read = _ct.element_rows(triangles[i])
+            read = _clough_tocher.element_rows(triangles[i])
             for (column, (row, what)) in enumerate(read):
                 with self.subTest(triangle=i, what=what):
                     # The twelve `element_rows` rows are the twelve numbers, in
@@ -599,8 +599,8 @@ class TestTheEdgeDatumOverTensors(TestCase):
         return rng.normal(size=(width, count + dim * count))
 
     def test_the_averaging_is_the_operator_s_own(self):
-        (operator, edges, rows) = _ct.edge_operator(self.COORDS, self.INDICES)
-        (mean, mine, myrows) = _ct.edge_mean(self.COORDS, self.INDICES)
+        (operator, edges, rows) = _clough_tocher.edge_operator(self.COORDS, self.INDICES)
+        (mean, mine, myrows) = _clough_tocher.edge_mean(self.COORDS, self.INDICES)
         self.assertEqual(mine, edges, "the edges are numbered differently")
         self.assertTrue(np.array_equal(myrows, rows))
         # Applying the averaging to what each triangle says must reproduce the
@@ -609,12 +609,12 @@ class TestTheEdgeDatumOverTensors(TestCase):
 
     def test_it_gives_the_operator_s_numbers_for_arrays_and_for_tensors(self):
         rng = np.random.default_rng(31)
-        (operator, edges, _) = _ct.edge_operator(self.COORDS, self.INDICES)
-        (mean, _, _) = _ct.edge_mean(self.COORDS, self.INDICES)
+        (operator, edges, _) = _clough_tocher.edge_operator(self.COORDS, self.INDICES)
+        (mean, _, _) = _clough_tocher.edge_mean(self.COORDS, self.INDICES)
         for width in (1, 3):
             stacked = self._stacked(width, rng)
             want = np.asarray(operator @ stacked.T).T
-            got = _ct.edge_data_many(self.COORDS, self.INDICES, mean, stacked)
+            got = _clough_tocher.edge_data_many(self.COORDS, self.INDICES, mean, stacked)
             with self.subTest(width=width):
                 self.assertLess(np.abs(np.asarray(got) - want).max(), 1e-12)
         try:
@@ -623,7 +623,7 @@ class TestTheEdgeDatumOverTensors(TestCase):
             return
         stacked = torch.tensor(self._stacked(1, rng), dtype=torch.float64,
                                requires_grad=True)
-        got = _ct.edge_data_many(self.COORDS, self.INDICES, mean, stacked)
+        got = _clough_tocher.edge_data_many(self.COORDS, self.INDICES, mean, stacked)
         want = np.asarray(operator @ stacked.detach().numpy().T).T
         self.assertLess(np.abs(got.detach().numpy() - want).max(), 1e-12)
         self.assertTrue(got.grad_fn is not None)
@@ -654,11 +654,11 @@ class TestTheEdgeDatumOverTensors(TestCase):
         indices = np.array([[0, 1], [1, 3], [2, 2]])
         stacked = rng.normal(size=(1, coords_np.shape[1]
                                    + 2 * coords_np.shape[1]))
-        (mean, _, _) = _ct.edge_mean(coords_np, indices)
+        (mean, _, _) = _clough_tocher.edge_mean(coords_np, indices)
 
         coords = torch.tensor(coords_np, dtype=torch.float64,
                               requires_grad=True)
-        out = _ct.edge_data_many(coords, indices, mean,
+        out = _clough_tocher.edge_data_many(coords, indices, mean,
                                  torch.tensor(stacked, dtype=torch.float64))
         out.sum().backward()
         got = coords.grad.numpy()
@@ -671,9 +671,9 @@ class TestTheEdgeDatumOverTensors(TestCase):
                               np.zeros_like(coords_np))
                 up[i, j], down[i, j] = step, -step
                 # Both are *added*: `down` carries its own sign.
-                high = np.asarray(_ct.edge_data_many(
+                high = np.asarray(_clough_tocher.edge_data_many(
                     coords_np + up, indices, mean, stacked)).sum()
-                low = np.asarray(_ct.edge_data_many(
+                low = np.asarray(_clough_tocher.edge_data_many(
                     coords_np + down, indices, mean, stacked)).sum()
                 want[i, j] = (high - low) / (2 * step)
         self.assertLess(np.abs(got - want).max(), 1e-6)

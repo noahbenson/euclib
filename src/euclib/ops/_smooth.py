@@ -60,7 +60,7 @@ def _cotangent(u, v, /):
     return dot / where(sine > 0.0, sine, 1.0)
 
 
-def cotangents(coords, indices, /):
+def _cotangents(coords, indices, /):
     '''The cotangent of each corner's angle, for each simplex.
 
     A corner's angle is between the two edges leaving it, so corner ``k``'s
@@ -79,7 +79,7 @@ def cotangents(coords, indices, /):
     return out
 
 
-def stiffness(coords, indices, /):
+def _stiffness(coords, indices, /):
     '''The linear finite-element stiffness matrix, as a sparse COO.
 
     Each entry is ``V (grad phi_i . grad phi_j)`` summed over the simplices that
@@ -135,13 +135,13 @@ def stiffness(coords, indices, /):
                       shape=(size, size)).tocsr()
 
 
-def mass(coords, indices, /):
+def _mass(coords, indices, /):
     '''Meyer's mixed Voronoi area, one entry per vertex, as a sparse diagonal.'''
     coords = asarray(coords)
     indices = asarray(indices)
     (count, number) = indices.shape
     area = asarray(simplex_measures(coords, indices))
-    cot = cotangents(coords, indices)
+    cot = _cotangents(coords, indices)
     size = int(indices.max()) + 1 if indices.size else 0
     out = zeros(size)
     # Whether the triangle is obtuse at all, and if so at which corner: a
@@ -173,7 +173,7 @@ def mass(coords, indices, /):
     return coo_matrix((out, (arange(size), arange(size))),
                       shape=(size, size)).tocsr()
 
-def boundary_vertices(indices, /):
+def _boundary_vertices(indices, /):
     '''Which vertices lie on a boundary, for a mesh of any order.
 
     The boundary of a mesh is its simplices' *faces* --- the corners left when
@@ -196,20 +196,20 @@ def boundary_vertices(indices, /):
     keys = []
     for dropped in range(count):
         corners = asarray([indices[k] for k in range(count) if k != dropped])
-        keys.append(pack_corners(corners, size))
+        keys.append(_pack_corners(corners, size))
     flat = concatenate(keys) if keys else zeros(0, dtype='int64')
     (_, counts) = unique(flat, return_counts=True)
     on_face = unique(flat)[counts == 1]
     out = zeros(size, dtype=bool)
     for dropped in range(count):
         corners = asarray([indices[k] for k in range(count) if k != dropped])
-        here = pack_corners(corners, size)
+        here = _pack_corners(corners, size)
         hit = isin(here, on_face)
         out[corners[:, hit].ravel()] = True
     return out
 
 
-def pack_corners(corners, size, /):
+def _pack_corners(corners, size, /):
     '''A face's corners, sorted and packed into one integer.'''
     corners = sort(asarray(corners), axis=0)
     key = zeros(corners.shape[1], dtype='int64')
@@ -259,7 +259,7 @@ def _solve(matrix, right, /):
     return solved
 
 
-def smooth_values(values, coords, indices, /, loglambda=0.0,
+def _smooth_values(values, coords, indices, /, loglambda=0.0,
                   method='implicit', fixboundary=True):
     '''Smooths a value array over a simplex mesh.
 
@@ -299,12 +299,12 @@ def smooth_values(values, coords, indices, /, loglambda=0.0,
     # `(C, N)` and the shape is put back at the end.
     shape = values.shape[:-1]
     flat = values.reshape(-1, values.shape[-1])          # (C, N)
-    L = _operator(stiffness(coords, indices), values)
-    M = _operator(mass(coords, indices), values)
+    L = _operator(_stiffness(coords, indices), values)
+    M = _operator(_mass(coords, indices), values)
     step = exp(float(loglambda))
     free = ones(L.shape[0], dtype=bool)
     if fixboundary:
-        free = ~boundary_vertices(indices)
+        free = ~_boundary_vertices(indices)
     if method == 'explicit':
         # f - lambda M^-1 L f, which needs no solve.
         moves = (L @ flat.T) / M.diagonal()[:, None]
@@ -386,11 +386,11 @@ def smooth(geom, values, /, loglambda=0.0, method='implicit',
         array = (geom.propinfo(values).value if isinstance(values, str)
                  else values)
         if kernel == 'bilateral':
-            out = smooth_bilateral(asarray(array), tuple(geom.shape),
+            out = _smooth_bilateral(asarray(array), tuple(geom.shape),
                                    sigma=sigma, rangesigma=rangesigma,
                                    border=border)
         else:
-            out = smooth_grid(asarray(array), tuple(geom.shape), sigma=sigma,
+            out = _smooth_grid(asarray(array), tuple(geom.shape), sigma=sigma,
                               kernel=kernel, border=border)
         return Property(out, geom.property_shape)
     if not isinstance(geom, SimplexGeometry):
@@ -409,7 +409,7 @@ def smooth(geom, values, /, loglambda=0.0, method='implicit',
     else:
         array = values
         meta = {}
-    out = smooth_values(asarray(array), asarray(geom.coords),
+    out = _smooth_values(asarray(array), asarray(geom.coords),
                         geom.topo.indices, loglambda=loglambda, method=method,
                         fixboundary=fixboundary)
     return Property(out, geom.property_shape, **meta)
@@ -422,7 +422,7 @@ BORDERS = {'constant': 'constant', 'edge': 'edge', 'reflect': 'reflect',
            'wrap': 'wrap'}
 
 
-def smoothing_kernel(name, sigma, /):
+def _smoothing_kernel(name, sigma, /):
     '''A one-dimensional smoothing kernel and its radius.
 
     Parameters
@@ -477,7 +477,7 @@ def _blur_axis(values, axis, weights, radius, border, /):
     return out
 
 
-def smooth_grid(values, shape, /, sigma=1.0, kernel='gaussian',
+def _smooth_grid(values, shape, /, sigma=1.0, kernel='gaussian',
                 border='edge'):
     '''Smooths an image with a separable kernel.
 
@@ -508,7 +508,7 @@ def smooth_grid(values, shape, /, sigma=1.0, kernel='gaussian',
         The smoothed image, shaped as the input was.
     '''
     values = asarray(values, dtype='float64')
-    (weights, radius) = smoothing_kernel(kernel, sigma)
+    (weights, radius) = _smoothing_kernel(kernel, sigma)
     if radius == 0:
         return values.copy()
     out = values
@@ -523,7 +523,7 @@ def smooth_grid(values, shape, /, sigma=1.0, kernel='gaussian',
         out = _blur_axis(out, axis, weights, radius, border)
     return out
 
-def smooth_bilateral(values, shape, /, sigma=1.0, rangesigma=1.0,
+def _smooth_bilateral(values, shape, /, sigma=1.0, rangesigma=1.0,
                      border='edge'):
     '''Smooths an image with a bilateral filter.
 
@@ -563,7 +563,7 @@ def smooth_bilateral(values, shape, /, sigma=1.0, rangesigma=1.0,
     # Rounded as the separable kernels round theirs, so that `sigma` means the
     # same reach whatever kernel it is given to.
     radius = max(1, int(around(3.0 * float(sigma))))
-    (spatial, _) = smoothing_kernel('gaussian', sigma)
+    (spatial, _) = _smoothing_kernel('gaussian', sigma)
     pad_width = [(0, 0)] * values.ndim
     for axis in range(values.ndim - rank, values.ndim):
         pad_width[axis] = (radius, radius)

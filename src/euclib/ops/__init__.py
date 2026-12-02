@@ -23,7 +23,7 @@ from ._axes import (
 from ._boolean import (
     boolean_difference, boolean_intersection, boolean_union)
 from ._clip import clip, section
-from ._cross import positions_of, sample, transfer
+from ._transfer import positions_of, sample, transfer
 from ._hull import convex_hull
 from ._intersect import (
     contains, integrate, mesh_intersections, path_crossings,

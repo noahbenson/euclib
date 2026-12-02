@@ -505,21 +505,21 @@ class TestThePrefilter(TestCase):
         # The module derives both from the basis's values rather than quoting
         # them, so this is the check that the derivation is right: the filter's
         # result, summed against p, must be the data back.
-        from euclib.types import _grid
+        from euclib.types import _bspline
         for (degree, expected_rate, expected_scale) in ((2, -3.0 + sqrt(8.0), 8.0),
                                                         (3, sqrt(3.0) - 2.0, 6.0)):
             with self.subTest(degree=degree):
-                (rate, scale) = _grid._rate(degree)
+                (rate, scale) = _bspline._rate(degree)
                 self.assertAlmostEqual(rate, expected_rate, places=12)
                 self.assertAlmostEqual(scale, expected_scale, places=12)
 
     def test_the_filter_inverts_the_basis_against_a_direct_solve(self):
-        from euclib.types import _grid
+        from euclib.types import _bspline
         count = 60
         f = sin(arange(count, dtype=float) / 5.0)
-        (coefficients, first) = _grid.prefilter(f.reshape(1, -1), (count,),
+        (coefficients, first) = _bspline.prefilter(f.reshape(1, -1), (count,),
                                                 'constant', 3)
-        basis = _grid.BASES[3][0]
+        basis = _bspline.BASES[3][0]
         # The same problem solved directly: solve p * c = f as a tridiagonal
         # system, on the data extended far enough past both ends that the free
         # ends there have no influence on the part being compared. That is the
@@ -535,7 +535,7 @@ class TestThePrefilter(TestCase):
             if k < rows - 1:
                 matrix[k, k + 1] = float(basis(1))
         want = linalg.solve(matrix, wide)[margin:margin + count]
-        got = ravel(asarray(coefficients))[_grid.MARGIN:_grid.MARGIN + count]
+        got = ravel(asarray(coefficients))[_bspline.MARGIN:_bspline.MARGIN + count]
         self.assertLess(np.abs(got - want).max(), 1e-9)
 
 
@@ -591,13 +591,13 @@ class TestGridLanczos(TestCase):
     def test_a_constant_field_is_what_the_normalization_is_for(self):
         # Stated as the contrast it is: the same data, the same kernel, with the
         # weights summed as they come out.
-        from euclib.types import _grid
+        from euclib.types import _bspline
         count = 60
         worst = 0.0
         for t in linspace(20.0, 40.0, 200):
             base = int(floor(t))
             ks = arange(base - 1, base + 3)
-            w = array([float(_grid.lanczos2(t - k)) for k in ks])
+            w = array([float(_bspline.lanczos2(t - k)) for k in ks])
             worst = max(worst, abs(float(w.sum()) * 3.0 - 3.0))
         self.assertGreater(worst, 1e-3)
 

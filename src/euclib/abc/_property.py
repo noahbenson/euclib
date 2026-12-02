@@ -230,7 +230,7 @@ def _gradient(deriv, value, spatial_shape, backend, dtype, detach, name, /):
         deriv = deriv()
     if isinstance(value, lazy):
         value = value()
-    return normalize_gradient(
+    return _normalize_gradient(
         convert_value(deriv, backend, dtype, detach),
         value, spatial_shape, name)
 
@@ -394,7 +394,7 @@ def default_interp(vartype, /):
     return default_quantitative_interp
 
 
-def check_interp_form(interp, /):
+def _check_interp_form(interp, /):
     '''Checks the form of an ``interp`` argument and returns what it names.
 
     The half of the interpolation check that needs nothing but the argument:
@@ -495,7 +495,7 @@ def normalize_interp(interp, vartype, /):
         If the method and order are recognized but not yet implemented.
     '''
     default = default_interp(vartype)
-    (method, order) = check_interp_form(interp)
+    (method, order) = _check_interp_form(interp)
     if method is None and order is None:
         res = default
     elif method is None:
@@ -578,10 +578,10 @@ def normalize_mask(mask, spatial_shape, /):
 #: which of the two its geometry lives in --- the same property may be attached
 #: to a 2-D and a 3-D geometry --- so both are accepted here, and the geometry
 #: checks that the gradient is the size of its own dimension.
-DERIVATIVE_DIMS = (2, 3)
+_DERIVATIVE_DIMS = (2, 3)
 
 
-def normalize_gradient(deriv, value, spatial_shape, name, /):
+def _normalize_gradient(deriv, value, spatial_shape, name, /):
     '''Normalizes a property's gradient.
 
     A gradient is data rather than metadata: it says how a value changes away
@@ -636,7 +636,7 @@ def normalize_gradient(deriv, value, spatial_shape, name, /):
     if (sh[:len(channel)] != channel
             or sh[len(channel) + 1:] != tuple(spatial_shape)
             or len(set(dims)) != 1
-            or dims[0] not in DERIVATIVE_DIMS):
+            or dims[0] not in _DERIVATIVE_DIMS):
         raise wrong()
     return deriv
 
@@ -889,7 +889,7 @@ class Property(planobject):
         # *geometry* honours is not a property's to ask, and
         # `check_property_interp` asks it when the property is attached.
         if not isinstance(self.interp, lazy):
-            check_interp_form(self.interp)
+            _check_interp_form(self.interp)
 
     @staticmethod
     def _build(values, spatial_shape, /, gradient=None, **meta):
@@ -993,7 +993,7 @@ class Property(planobject):
             # against the value's shape, so neither can be read until both are.
             return lazy(_gradient, gradient, value, spatial_shape, backend, dtype,
                         detach, 'gradient')
-        return normalize_gradient(
+        return _normalize_gradient(
             convert_value(gradient, backend, dtype, detach),
             value, spatial_shape, 'gradient')
 
@@ -1095,14 +1095,14 @@ class Property(planobject):
             The sample index the first entry along each grid axis belongs to.
         '''
         # Imported here because the types package depends on this one.
-        from ..types import _grid
+        from ..types import _bspline
         (method, order) = interp
-        if method != 'spline' or order not in _grid.BASES:
+        if method != 'spline' or order not in _bspline.BASES:
             raise ValueError(
                 f"a prefilter is built for the spline method at orders"
-                f" {sorted(_grid.BASES)}; this property asks for"
+                f" {sorted(_bspline.BASES)}; this property asks for"
                 f" {(method, order)!r}")
-        return _grid.prefilter(value, spatial_shape, border, order)
+        return _bspline.prefilter(value, spatial_shape, border, order)
 
     @calc('border')
     def proc_border(border):
@@ -1229,7 +1229,7 @@ class Property(planobject):
             The copy.
         '''
         if 'interp' in kwargs and not isinstance(kwargs['interp'], lazy):
-            check_interp_form(kwargs['interp'])
+            _check_interp_form(kwargs['interp'])
         return super().copy(**kwargs)
 
     def withmeta(self, **kwargs):
