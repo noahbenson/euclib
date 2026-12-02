@@ -45,7 +45,9 @@ from __future__ import annotations
 
 from itertools import combinations
 
-from numpy import abs as npabs, asarray, cross, eye, float64, sqrt, zeros
+from numpy import (
+    abs as npabs, arange, asarray, cross, errstate, eye, float64, isfinite,
+    sqrt, stack, zeros)
 
 from immlib import math as imath, to_array
 
@@ -254,66 +256,90 @@ def _empty_path(units, /):
                                        coord_count=0))
 
 
-def _segment_of(points, corners, depth, tol, /):
-    '''The segment in which one triangle meets the plane, or ``None``.
+def _section_segments(points, tris, depth, tol, /):
+    '''The plane's segment through every triangle that crosses it.
 
-    The plane meets a triangle in a point, a segment, or the whole triangle.
-    The first and last contribute no curve, so only a segment is returned. A
-    corner on the plane is a meeting point whether or not the triangle crosses,
-    and the crossing points are computed on the edges whose ends lie on
-    opposite sides.
-
-    Parameters
-    ----------
-    points : numpy.ndarray
-        A ``(3, Q)`` matrix of the mesh's positions.
-    corners : numpy.ndarray
-        The three column indices of the triangle.
-    depth : numpy.ndarray
-        A length-``Q`` vector of signed distances from the plane.
-    tol : float
-        How near the plane a corner may lie and count as on it.
+    The plane and a triangle meet in none, one, or two points. The points are
+    found by the signs of the triangle's three corners: a corner on the plane is
+    one point, an edge whose ends lie on opposite sides contributes one, and the
+    pair to keep is determined by how many corners are on the plane. The three
+    cases --- two corners on it, one corner on it with the others opposite, and
+    no corner on it with the signs mixed --- are evaluated for the whole mesh at
+    once.
 
     Returns
     -------
-    tuple of numpy.ndarray or None
-        The segment's two ends, or ``None`` when the meeting is not a segment.
+    ends : numpy.ndarray
+        A ``(K, 2, D)`` array: for each crossing triangle, its segment's two
+        ends. Triangles that meet the plane in a point or over an area are
+        absent.
     '''
-    distances = depth[corners]
+    dim = points.shape[0]
+    count = tris.shape[1]
+    if count == 0:
+        return zeros((0, 2, dim))
+    distances = depth[tris]
     on = npabs(distances) <= tol
-    if bool(on.all()):
-        return None
-    found = []
-    for i in range(3):
-        j = (i + 1) % 3
-        if on[i]:
-            found.append(points[:, corners[i]])
-        if ((distances[i] > tol and distances[j] < -tol)
-                or (distances[i] < -tol and distances[j] > tol)):
-            share = float(distances[i] / (distances[i] - distances[j]))
-            found.append(
-                points[:, corners[i]]
-                + share * (points[:, corners[j]] - points[:, corners[i]]))
-    # A corner on the plane is met by both of its edges, so it is listed
-    # twice. Collapsing the copies is what turns a touching triangle into one
-    # point and a crossing one into two.
-    picked = []
-    for point in found:
-        if not any(float(npabs(point - other).max()) <= tol
-                   for other in picked):
-            picked.append(point)
-    if len(picked) < 2:
-        return None
-    if len(picked) == 2:
-        return (picked[0], picked[1])
-    # Three distinct points cannot be the plane's intersection with a
-    # triangle, but a tolerance can make a crossing point look distinct from a
-    # corner it is essentially on. The farthest pair is the segment.
-    def apart(pair, /):
-        difference = pair[0] - pair[1]
-        return float(difference @ difference)
+    zeroes = on.sum(axis=0)
+    # The three edges' crossings, one array per edge.
+    crossings = []
+    masks = []
+    for (i, j) in ((0, 1), (1, 2), (2, 0)):
+        (one, two) = (distances[i], distances[j])
+        opposite = ((one > tol) & (two < -tol)) | ((one < -tol) & (two > tol))
+        with errstate(divide='ignore', invalid='ignore'):
+            share = one / (one - two)
+            here = (points[:, tris[i]]
+                    + share[None, :] * (points[:, tris[j]]
+                                         - points[:, tris[i]]))
+        crossings.append(here)
+        masks.append(opposite)
+    crossings = stack(crossings, axis=0)          # (3, D, M)
+    masks = stack(masks, axis=0)                  # (3, M)
+    columns = arange(count)
+    first = zeros((dim, count))
+    second = zeros((dim, count))
+    valid = zeros(count, dtype=bool)
 
-    return max(combinations(picked, 2), key=apart)
+    # Two corners on the plane: the segment is the edge between them.
+    two = zeroes == 2
+    if two.any():
+        cols = columns[two]
+        head = on.argmax(axis=0)[two]
+        tail = 2 - on[::-1].argmax(axis=0)[two]
+        first[:, two] = points[:, tris[head, cols]]
+        second[:, two] = points[:, tris[tail, cols]]
+        valid[two] = True
+
+    # One corner on the plane: it is one end, and the opposite edge's crossing
+    # is the other, provided the other two corners are on opposite sides.
+    one = zeroes == 1
+    if one.any():
+        cols = columns[one]
+        odd = on.argmax(axis=0)[one]
+        edge = (odd + 1) % 3
+        found = masks[edge, cols]
+        first[:, one] = points[:, tris[odd, cols]]
+        second[:, one] = crossings[edge, :, cols].T
+        valid[one] = found
+
+    # No corner on the plane: the two edges whose signs differ carry the ends.
+    none = zeroes == 0
+    if none.any():
+        cols = columns[none]
+        here = masks[:, cols]
+        found = here.sum(axis=0) == 2
+        head = here.argmax(axis=0)
+        tail = 2 - here[::-1].argmax(axis=0)
+        first[:, none] = crossings[head, :, cols].T
+        second[:, none] = crossings[tail, :, cols].T
+        valid[none] = found
+
+    length = sqrt(((second - first) ** 2).sum(axis=0))
+    valid &= length > tol
+    valid &= isfinite(first).all(axis=0) & isfinite(second).all(axis=0)
+    ends = stack([first[:, valid].T, second[:, valid].T], axis=1)
+    return ends
 
 
 def section(mesh, origin, normal, /, *, tolerance=None):
@@ -392,22 +418,18 @@ def section(mesh, origin, normal, /, *, tolerance=None):
     normal = _direction(normal)
     depth = normal @ (points - origin[:, None])
     tris = asarray(mesh.topo.indices)
-    found = []
-    for k in range(tris.shape[1]):
-        segment = _segment_of(points, tris[:, k], depth, tol)
-        if segment is not None:
-            found.append(segment)
-    if not found:
+    ends = _section_segments(points, tris, depth, tol)
+    if ends.shape[0] == 0:
         return _empty_path(units)
-    ends = asarray(found).reshape(-1, 3)
-    (unique, inverse, _origin) = _welded(ends, tol)
+    flat = ends.reshape(-1, 3)
+    (unique, inverse, _origin) = _welded(flat, tol)
     # A segment shared by two triangles is found twice, once from each of
     # them. Keeping one copy is what makes the path a curve rather than a
     # double-drawn one; the welding above is what makes the two copies the
     # same segment even when their ends were computed separately.
     pairs = []
     seen = set()
-    for k in range(len(found)):
+    for k in range(ends.shape[0]):
         (first, second) = (int(inverse[2 * k]), int(inverse[2 * k + 1]))
         if first == second:
             continue
