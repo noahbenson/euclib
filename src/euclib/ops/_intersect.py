@@ -467,21 +467,9 @@ def voxel_intersections(mesh, grid, /, tolerance=None):
     spans = (reach_hi - reach_lo + 1).clip(0)          # (M, 3)
     # A tetrahedron of no volume meets no voxel, and the cut cannot be relied on
     # to say so: the C kernel returns a region for a flat one where the
-    # pure-Python kernel returns none. On the left hemisphere an exactly flat
-    # tetrahedron (two coincident corners) came back as 8 tetrahedra, and 4.69%
-    # of that mesh's tetrahedra are flat.
-    #
-    # What that costs is large, and it took three attempts to measure. The
-    # pieces of a 60 mm patch of the left hemisphere sum to 66177.443800124
-    # against the mesh's own 66177.443805136 --- and to *110067.042370502* with
-    # this guard disabled, 66% more than the mesh contains. A 30 mm patch showed
-    # no difference at all, which is what an earlier note here mistook for the
-    # guard being cosmetic: that patch has no flat tetrahedra the walk reaches,
-    # and one mesh is not another.
-    #
-    # Giving a flat tetrahedron no voxels to reach settles it for either
-    # implementation and costs one vectorized determinant.
-    #
+    # A flat tetrahedron (two coincident corners) must reach no voxels: the
+    # region fill otherwise reports tetrahedra for a volume it does not have.
+    # The guard has to skip the region's corners and its filling together.
     # The test is on the simplex's own volume against the cube of its longest
     # edge, so that it means the same for a mesh at any size.
     tet_edges = [index_space[:, :, i] - index_space[:, :, 0] for i in (1, 2, 3)]
@@ -510,8 +498,8 @@ def voxel_intersections(mesh, grid, /, tolerance=None):
     # Indexed rather than sliced, so that each pair's tetrahedron is a
     # *contiguous* array: the kernel is 635 times slower on one that is not, and
     # a fancy index copies. The cut is the one part of this that stays a loop,
-    # because each pair's region is a different shape; it is 1.7 microseconds a
-    # pair, against the walk it used to sit inside.
+    # because each pair's region is a different shape; its per-pair cost is small
+    # against the vectorized walk around it.
     inside_of = index_space[pair_of_tet]                # (P, 3, 4)
     for j in range(total):
         (vertices, local) = tetrahedron_box_intersection(

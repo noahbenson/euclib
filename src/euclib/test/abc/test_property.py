@@ -331,8 +331,8 @@ class TestProperty(TestCase):
         copied = Property(source, (4,))
         self.assertEqual(copied.vartype, 'qualitative')
         self.assertEqual(copied.interp, ('nearest', 0))
-        # A derivative too, which `_build` used to override with its own `None`
-        # default on the way through.
+        # A derivative too, which `_build` must preserve rather than replace
+        # with its own `None` default.
         derived = Property(zeros(4), (4,), gradient=zeros((2, 4)))
         self.assertEqual(tuple(Property._build(derived, (4,), None).gradient.shape),
                          (2, 4))

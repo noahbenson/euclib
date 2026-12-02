@@ -403,7 +403,7 @@ class TestTorchBackend(TestCase):
         # The index is a selection --- which segment is nearest is a comparison
         # and an `argmin` --- and carries nothing; the weight is the projection
         # of the position onto the chosen segment, which is continuous in it and
-        # now carries a graph, so it is detached to be read.
+        # carries a graph, so it is detached to be read.
         self.assertTrue(allclose(loc.weight.detach().tolist(), [[0.5]]))
         self.assertTrue(loc.weight.requires_grad)
 

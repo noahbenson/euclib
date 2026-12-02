@@ -555,7 +555,7 @@ Bernstein-Bézier patches*, Computer Aided Geometric Design **3** (1986), 83–1
 **What is derived here and what is cited.** The closed forms for the half-edge
 midpoints and for the edge's split point, the dimension count, and the whole of
 the numerical check are worked out for this library and verified on this page;
-`euclib`'s own implementation is tested in `euclib/test/types/test_ps.py`. What is
+`euclib`'s own implementation is tested in `euclib/test/types/test_powell_sabin.py`. What is
 cited is the split itself — the incenter, the conforming edge point, and the
 existence of a C¹ piecewise quadratic through vertex values and gradients.
 :::

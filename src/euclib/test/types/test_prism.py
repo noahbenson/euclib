@@ -243,8 +243,8 @@ class TestPrismInterpolation(TestCase):
     an axis that a fit of the geometry's two surfaces cannot see. Both are
     *deferred* rather than refused by design --- see the roadmap --- and until
     they are built, the refusal has to say so rather than fail somewhere deep:
-    it used to accept the request and raise `LazyError` from the gradient
-    estimate, which names neither the method nor the reason.
+    accepting the request and raising `LazyError` from the gradient estimate
+    would name neither the method nor the reason.
     '''
 
     def _mesh(self, /):

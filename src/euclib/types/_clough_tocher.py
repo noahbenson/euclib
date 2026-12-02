@@ -28,9 +28,8 @@ corners put in order by where they are, turned a quarter turn --- because the tw
 elements sharing an edge have to mean the same thing by it. A quarter turn does
 not commute with a scaling or a shear, so the direction on an element is not the
 reference's direction mapped, and there is no change of the numbers that turns
-one triangle's solve into another's. An earlier plan was to derive the element
-once on the reference triangle and transform each element's numbers through its
-affine map; it is wrong, and the test on a lopsided triangle is what says so.
+one triangle's solve into another's. The element is therefore derived on each
+triangle itself; the test on a lopsided triangle is what checks that.
 
 What *is* affine, and saves the rest, is the evaluation: barycentric coordinates
 survive an affine map unchanged, so a position within a sub-triangle is named by
@@ -1183,12 +1182,12 @@ def edge_operator(coords, indices, /):
     values --- so the caller supplies the gradients it is fitting with, whether
     they were given or estimated, and this does not care which.
 
-    **Built without a loop over triangles.** It used to be a Python loop that
-    built one small sparse matrix per triangle and block-diagonalised them, plus
-    two more loops appending to lists --- some thirty thousand iterations and
-    three thousand matrix constructions, which for a mesh of nine thousand
-    triangles took **2.25 seconds**. Nothing in it needed a loop: see
-    `triangle_blocks_many`, `_edge_rows` and `_numbers`. The same operator now
+    **Built without a loop over triangles.** A per-triangle loop would build
+    one small sparse matrix per triangle and block-diagonalise them, plus two
+    more loops appending to lists --- some thirty thousand iterations and three
+    thousand matrix constructions, which for a mesh of nine thousand triangles
+    costs **2.25 seconds**. Nothing in it needs a loop: see
+    `triangle_blocks_many`, `_edge_rows` and `_numbers`. The batched operator
     takes 41 ms, and a test holds it to `triangle_blocks`, which is still the
     readable statement of what it computes.
 

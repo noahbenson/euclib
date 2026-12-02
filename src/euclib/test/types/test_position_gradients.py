@@ -14,8 +14,8 @@ weights themselves as its derivative, and both are checkable against something
 that is not the code's own answer --- a central difference, or the weight vector
 read off by hand.
 
-Two traps are worth writing down, because both were fallen into while this was
-being converted and both make a broken test look like a passing one.
+Two traps are worth writing down, because both make a broken test look like a
+passing one.
 
 **A partition of unity has no derivative.** An element's basis sums to one, and
 so do the weights a position gets, so differentiating a *sum* of either is zero
@@ -420,10 +420,9 @@ class TestTheInterpolation(TestCase):
     def test_a_position_off_a_triangles_plane_is_outside_it(self):
         '''A surface has no thickness, so a position off it is not in it.
 
-        This is what made a first version of these tests read as a failure: the
-        query position was off the triangle's plane, so the answer was the null
-        value and the gradient was zero --- correctly, and for a reason that had
-        nothing to do with tensors.
+        A query position off the triangle's plane gets the null value and a
+        zero gradient, correctly; a tensor test must keep the query on the
+        surface for the answer to say anything about the tensor.
         '''
         geom = el.trimesh(TILTED, array([[0], [1], [2]]))
         carried = self.carried(geom)

@@ -24,12 +24,11 @@ functions but instances of a registry class that wraps one, so the walk follows
 ``callable`` rather than ``inspect.isfunction``; the instances answer for their
 signatures because ``Kernel`` carries ``__signature__``.
 
-Two contracts here are additions rather than ports, and a reader comparing the
-two files should know which: immlib's walk yields an object only if it already
-has a docstring, so its test cannot report a *missing* one. Added:
-``test_every_exported_callable_is_documented`` and
-``test_the_walk_reaches_what_it_should``, the second of which is what keeps the
-first from passing because the walk found nothing.
+Two contracts here go beyond the port: immlib's walk yields an object only if it
+already has a docstring, so its test cannot report a *missing* one.
+``test_every_exported_callable_is_documented`` checks that directly, and
+``test_the_walk_reaches_what_it_should`` keeps it from passing because the walk
+found nothing.
 '''
 
 # Dependencies ###############################################################

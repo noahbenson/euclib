@@ -24,13 +24,11 @@ subclass's version replaces the base's, and the value names that only the base
 produced are dropped from the plan. This is how each concrete geometry supplies
 its own validation for its own ``coords`` payload.
 
-**A subclass inherits its parent's initializer.** ``plantype`` used to rebuild
-the initializer at every level from that class's own attributes, so a subclass
-that omitted ``__init__`` silently received the default ``merge``-based one and
-lost its parent's validation. That is fixed in ``immlib``: a subclass that
-omits ``__init__`` now inherits its nearest base's, so ``euclib`` classes define
-``__init__`` only when their inputs genuinely differ. The regression is pinned
-by ``euclib.test.abc.test_subclass_inherits_parent_init``.
+**A subclass inherits its parent's initializer.** A subclass that omits
+``__init__`` inherits its nearest base's, so it keeps its parent's validation
+and ``euclib`` classes define ``__init__`` only when their inputs genuinely
+differ. The behavior is pinned by
+``euclib.test.abc.test_subclass_inherits_parent_init``.
 '''
 
 # Dependencies ###############################################################

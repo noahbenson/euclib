@@ -92,11 +92,10 @@ class TestSimplexMeasures(TestCase):
     and its docstring promises the coordinates' backend. So a tensor's gradient
     has to reach the coordinates through it, which is what these check.
 
-    Nothing did, and the function could not: it clamped a small negative gram
-    determinant with ``torch.clamp``, which has no dispatch for the quantity
-    that immlib's arithmetic had produced, so a tensor *raised* rather than
-    being mishandled. The array tests passed throughout, which is why only a
-    test that hands it a tensor finds this.
+    The function must therefore keep the coordinates' backend. A small negative
+    gram determinant clamped with ``torch.clamp`` has no dispatch for the
+    quantity immlib's arithmetic produces, so a tensor has to be handed to the
+    function to see that the backend survives.
     '''
 
     def _torch(self):
@@ -181,12 +180,10 @@ class TestFaceWeights(TestCase):
     '''The weights of the nearest point on each simplex, to its position.
 
     `face_weights` is handed its corners as ``(D, K+1, Q)`` --- one simplex per
-    position, the search having already chosen which --- and it used to treat
-    that third axis as a *face* axis beside the query axis, so the weights came
-    out ``(K-1, Q, Q)`` and the last line took that matrix's diagonal. For the
-    Clough-Tocher example page `Q` is 40000, which is 23.8 GiB and a
-    `MemoryError`; it is quadratic in the *positions*, so no mesh is small
-    enough to be safe.
+    position, the search having already chosen which. The third axis is the
+    query axis, not a face axis: treating it as a face axis gives weights of
+    ``(K-1, Q, Q)`` and a result quadratic in the *positions*, which no mesh is
+    small enough to afford.
 
     Nothing needed the axis. These are the two things that say so: the shape of
     what the projection returns, which is the cheap and direct check, and an
@@ -317,13 +314,10 @@ class TestTheTwoKernelsAgree(TestCase):
         volume = abs(float(dot(cross(b - a, c - a), d - a))) / 6.0
         self.assertEqual(volume, 0.0)
 
-    #: The two kernels disagree about this pair no longer, but they did: the C
-    #: kernel returned eight tetrahedra where the Python returned none, and on a
-    #: 60 mm patch of the left hemisphere that inflated the pieces' volume by
-    #: 66% when the flat tetrahedra were not skipped. The guard that fixed it had
-    #: to skip the region's *corners* and its *filling* together --- an earlier
-    #: attempt set the corner count to zero and left the flow to reach the
-    #: filling, which then ran on normals that had never been computed.
+    #: The C and Python kernels must agree that a flat tetrahedron has no
+    #: region. The guard has to skip the region's *corners* and its *filling*
+    #: together: zeroing only the corner count leaves the flow reaching the
+    #: filling, which then runs on normals that were never computed.
 
     def test_the_two_kernels_agree_on_it(self):
         # The dispatched kernel is the C one wherever the extension is loaded.
@@ -354,10 +348,9 @@ class TestTheTwoKernelsAgree(TestCase):
                              f" solid one")
 
     def test_the_python_kernel_returns_no_region(self):
-        # `_pycore`'s own function and not the name exported from `euclib.utils`:
+        # `_pycore`'s own function, not the name exported from `euclib.utils`:
         # that one is the *dispatched* kernel, which is the C one wherever the
-        # extension is loaded. An earlier version of this test called the
-        # dispatched name twice and compared it with itself.
+        # extension is loaded, and comparing it with itself would prove nothing.
         (vertices, found) = python_kernel.tetrahedron_box_intersection(
             self.FLAT, self.BOX, 1.814e-07)
         self.assertEqual(found.shape[1], 0,

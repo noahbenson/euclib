@@ -194,13 +194,13 @@ class TestTheCoordinateDerivative(TestCase):
     def test_an_estimated_gradient_carries_the_derivative_too(self):
         '''No gradient supplied, so the fit reads one the library estimates.
 
-        The estimate was the last thing that could not carry the derivative: it
-        is one sparse operator over the whole mesh, a constant built once per
-        mesh and cast to floats. `_gradient_blocks` and `_estimate_gradient`
-        now build it from the coordinates on the call instead, which is the same
-        construction the operator is collected from --- so the two cannot drift
-        apart, and the estimate is held to a *field* rather than to its operator
-        by `TestTheEstimateAgainstAField`.
+        The estimate is one sparse operator over the whole mesh, a constant
+        built once per mesh and cast to floats. For tensor coordinates,
+        `_gradient_blocks` and `_estimate_gradient` build it from the coordinates
+        on the call instead, which is the same construction the operator is
+        collected from --- so the two cannot drift apart, and the estimate is
+        held to a *field* rather than to its operator by
+        `TestTheEstimateAgainstAField`.
 
         On a mesh whose stencils are not symmetric, and that is a real
         condition rather than a convenience: the frames the fit is written in

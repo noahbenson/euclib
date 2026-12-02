@@ -275,9 +275,9 @@ class TestTheImageKernels(TestCase):
         self.assertTrue(allclose(weights, [0.0, 1.0, 0.0], atol=1e-9))
 
     def test_every_kernel_reaches_the_same_distance(self):
-        # `sigma` must mean one thing: the bilateral used to truncate where the
-        # separable kernels round, so sigma 1.5 reached four cells in one and
-        # six in the other.
+        # `sigma` must mean one thing: the bilateral and the separable kernels
+        # must reach the same distance, or sigma 1.5 reaches four cells in one
+        # and six in the other.
         from euclib.ops._smooth import _smooth_bilateral
         (_, separable) = _smoothing_kernel('gaussian', 1.5)
         source = inspect.getsource(_smooth_bilateral)

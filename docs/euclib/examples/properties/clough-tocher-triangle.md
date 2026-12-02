@@ -130,7 +130,7 @@ import euclib as el
 
 # The conditions, in the thirty control values. Each row is built by evaluating
 # what it constrains on unit controls, so nothing is written down by hand.
-from euclib.types import _ct
+from euclib.types import _clough_tocher as _ct
 
 triangle = np.array([[0.0, 1.0, 0.0], [0.0, 0.0, 1.0]])
 shared = np.array(_ct._sharing(triangle))          # value conditions only
@@ -386,7 +386,7 @@ references.
 convention, and the construction itself were worked out for this library and
 checked numerically — the dimension count, the reproduction of quadratics, and
 the continuity of the slope are all measured on this page and in
-`euclib/test/types/test_ct.py`, not taken on authority. What is cited is that
+`euclib/test/types/test_clough_tocher.py`, not taken on authority. What is cited is that
 the element is the classical one, with the twelve degrees of freedom Clough and
 Tocher gave it, and that the C¹ condition across a Bézier edge is the standard
 one. The piecewise *quadratic* scheme that is smooth across the same split is

@@ -99,11 +99,9 @@ class TestPlantypeABC(TestCase):
         '''A ``planobject`` subclass that does not define ``__init__`` inherits
         its nearest base's initializer.
 
-        This was not always the case: ``plantype`` used to fall back to the
-        generic ``merge``-based initializer whenever a class omitted
-        ``__init__``, silently discarding the parent's initialization and
-        breaking positional construction. The behavior is pinned here so that a
-        regression is caught.
+        A generic ``merge``-based initializer would discard the parent's
+        initialization and break positional construction, so the behavior is
+        pinned here.
         '''
         from euclib.abc import planobject, calc
 

@@ -1453,7 +1453,7 @@ class SimplexGeometry(Geometry):
         }
         # One gradient operator per order, and they are the whole of what an
         # estimate costs: applying one is a sparse matrix product, so the
-        # seconds an estimate used to take per call are paid once per mesh.
+        # estimate's cost is paid once per mesh rather than once per call.
         for order in (2, 3):
             entries[f'gradient_{order}'] = lazy(
                 _gradient_operator, coords, edges, order)

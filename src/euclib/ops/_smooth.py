@@ -98,7 +98,7 @@ def _stiffness(coords, indices, /):
     The boundary is the *natural* one: a vertex's equation is its row of the
     weak Laplacian, so the condition implied at a boundary vertex is
     ``df/dn = 0``. Nothing here holds the boundary still --- that is the
-    caller's choice, and `smooth_values` makes it with `fixboundary`.
+    caller's choice, and `_smooth_values` makes it with `fixboundary`.
     '''
     from numpy import linalg
     coords = asarray(coords)
@@ -346,7 +346,7 @@ def smooth(geom, values, /, loglambda=0.0, method='implicit',
     values : hashable or array-like
         The property's name, or the values themselves.
     loglambda : float, optional
-        The logarithm of the step; see `smooth_values`.
+        The logarithm of the step; see `_smooth_values`.
     method : str, optional
         ``'implicit'``, the default, or ``'explicit'``.
     fixboundary : bool, optional

@@ -801,8 +801,7 @@ class TestATensorValuedProperty(TestCase):
         at = grid.topo.Loc(sx=array([2.5]))
         # Every grid method, the two fits included: they take a different path
         # from the kernels, through a least-squares solve rather than a
-        # convolution, and the first version of this test listed only the
-        # kernels and so missed them.
+        # convolution, so the list covers both kinds.
         for method in (('nearest', 0), ('polynomial', 1), ('catmull-rom', 3),
                        ('spline', 2), ('spline', 3), ('lanczos', 2),
                        ('lanczos', 3), ('polynomial', 2), ('polynomial', 3)):
@@ -983,10 +982,9 @@ class TestASimplexTensorProperty(TestCase):
     def test_the_bezier_orders_carry_it_too(self):
         # The Bezier fits go through `segment_fit`, and the gradient they need
         # comes from `estimate_gradient`, which applies a sparse operator to the
-        # values. That operator was the one piece of this pass needing a new
-        # backend rather than a translation: a SciPy matrix times a tensor
-        # converts the tensor, so the operator is now carried into the values'
-        # backend and applied there.
+        # values. That operator needs the values' backend rather than a
+        # translation: a SciPy matrix times a tensor converts the tensor, so the
+        # operator is carried into the values' backend and applied there.
         torch = self._torch()
         count = 6
         at = self._path(count).topo.Loc(index=array([1, 3]),
@@ -1066,10 +1064,9 @@ class TestASimplexTensorProperty(TestCase):
                 self.assertIsNotNone(supplied.grad)
 
     def test_a_masked_read_of_a_tensor_still_carries_a_graph(self):
-        # The mask path reached the result through numpy's `copy`, which a tensor
-        # does not have. It is copied through immlib now --- and copied rather
-        # than viewed, because the array being marked belongs to the fit and must
-        # not be mutated under it.
+        # The mask path must copy through immlib: a tensor has no numpy-style
+        # `copy`, and the copy must be a copy rather than a view, because the
+        # array being marked belongs to the fit and must not be mutated under it.
         torch = self._torch()
         tri = TriMesh(array([[0., 1., 0.], [0., 0., 1.]]),
                       TriTopology(array([[0], [1], [2]]), coord_count=3))
@@ -2213,15 +2210,10 @@ class TestTheBlockDesign(TestCase):
     in the wrong place gives a design of the wrong width, and the widths *are*
     the monomials.
 
-    **This test exists because nothing caught it.** Translating the function
-    through immlib, I put two permutations in that the expression does not need,
-    which left the design `(B, M, room)` where it must be `(B, M, W)` --- and all
-    727 tests passed, the estimate's tests against an affine and a quadratic
-    field among them. Stating the fault is not the same as explaining it: I have
-    not worked out which route through `_gradient_blocks` left those meshes
-    answering correctly, and the honest report is that a wrong design survived a
-    full suite. What this holds is the expression the docstring gives, which is
-    the thing that was wrong.
+    **The test holds the expression's shape.** An extra axis in the wrong place
+    gives a design of the wrong width, and the widths *are* the monomials. The
+    test checks that shape directly and then holds the design to the expression
+    its docstring gives.
     '''
 
     def test_it_is_the_expression_its_docstring_gives(self):
@@ -2270,12 +2262,12 @@ class TestTheEstimateAgainstAField(TestCase):
     def test_a_regular_lattice_s_gradient_is_finite_and_right(self):
         '''The neighbourhoods of a regular lattice are exactly symmetric.
 
-        And that used to make the estimate come back `nan`: `torch.linalg.svd`'s
-        backward "will only be finite when A does not have repeated singular
-        values", in its own words, and a symmetric stencil gives exactly that.
-        The fit reached the singular vectors twice --- once for the directions
-        the stencil spans, once for its design --- and both are now taken another
-        way. A lattice is the case that fails, and it is not exotic: it is what
+        A symmetric stencil has repeated singular values, and
+        `torch.linalg.svd`'s backward "will only be finite when A does not have
+        repeated singular values"; a lattice gives exactly that. The fit reaches
+        the singular vectors twice --- once for the directions the stencil spans,
+        once for its design --- and both are taken another way. A lattice is the
+        case that fails, and it is not exotic: it is what
         a generated mesh looks like, and it fails while a triangulated grid does
         not, because a grid's diagonal makes every vertex's ring lopsided.
 
@@ -2468,9 +2460,9 @@ class TestAnEstimatedGradientWithoutAnSVD(TestCase):
     A stencil arranged symmetrically gives two equal singular values, and
     `torch.linalg.svd`'s derivative is not finite when singular values repeat.
     The estimate therefore builds its frame without one when the coordinates
-    require a gradient. These tests check the cases that used to come back NaN:
-    a flat sheet in three dimensions, and a path, whose third singular value
-    sits at zero.
+    require a gradient. These tests cover the cases where that route is
+    undefined: a flat sheet in three dimensions, and a path, whose third
+    singular value sits at zero.
     '''
 
     #: A square of eight points around a center, with the pairs of equal spans
@@ -2547,8 +2539,8 @@ class TestAnEstimatedGradientWithoutAnSVD(TestCase):
     def test_a_mixed_rank_stencil_still_interpolates(self):
         # One coordinate lifted out of the sheet makes some stencils span three
         # directions and others two; the frames of the two groups have different
-        # sizes, and an earlier version broadcast the full-dimensional frame to
-        # the wrong number of stencils.
+        # sizes, so the full-dimensional frame must be broadcast to the selected
+        # rows rather than to the whole block.
         (coords, faces, values) = self._sheet()
         lifted = coords.copy()
         lifted[2, 2] += 1e-5

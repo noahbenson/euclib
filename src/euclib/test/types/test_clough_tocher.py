@@ -392,12 +392,12 @@ class TestTheEdgeOperator(TestCase):
     '''The operator the edge estimate is, held to the element's own statement.
 
     `edge_operator` builds one sparse matrix over the whole mesh, and it is
-    built *without* a loop over triangles --- three thousand small matrices were
-    being constructed and block-diagonalised, which for a mesh of nine thousand
-    triangles took 2.25 seconds where it now takes 41 ms. That is a
+    built *without* a loop over triangles --- constructing and block-diagonalising
+    three thousand small matrices would take 2.25 seconds for a mesh of nine
+    thousand triangles, where the batched operator takes 41 ms. That is a
     transcription of `triangle_blocks` into batched arithmetic, and a
-    transcription is exactly the thing that can be wrong in a way no
-    end-to-end test notices.
+    transcription is exactly the thing that can be wrong in a way no end-to-end
+    test notices.
 
     So this builds the same operator the slow, readable way --- one triangle at
     a time, through `triangle_blocks` and `edge_key`, which are unchanged --- and
@@ -417,7 +417,7 @@ class TestTheEdgeOperator(TestCase):
         return (coords, np.array(quads).T)
 
     def _one_at_a_time(self, coords, indices):
-        '''The operator as `triangle_blocks` states it, and as it used to be.'''
+        '''The operator as `triangle_blocks` states it, triangle by triangle.'''
         from scipy.sparse import block_diag, csr_matrix
         (dim, count) = (coords.shape[0], coords.shape[1])
         triangles = indices.shape[1]

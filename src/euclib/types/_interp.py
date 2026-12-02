@@ -2140,7 +2140,7 @@ def estimate_gradient(geom, prop, order, /):
     '''
     # The estimate is the operator applied to the values, and the operator is
     # the mesh's: it is built when the geometry first asks for it and kept, so
-    # this is a sparse matrix product rather than the fit it used to be.
+    # this is a sparse matrix product rather than a fit recomputed per call.
     # `_estimate_gradient` below computes the same thing from the mesh directly
     # and is what the operator is held to.
     count = geom.coords.shape[1]
