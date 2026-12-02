@@ -30,7 +30,8 @@ from itertools import product
 from immlib import to_array
 
 from numpy import (
-    arange, asarray, bincount, ceil, concatenate, cross, cumsum, einsum, floor,
+    add, arange, asarray, bincount, ceil, concatenate, cross, cumsum, einsum,
+    floor,
     full, intp, maximum, ones, prod, repeat, sqrt, stack, tile, zeros)
 from numpy.linalg import det
 
@@ -800,8 +801,10 @@ def integrate(mesh, grid, values, /, emptyconst=0):
         flat = flat * shape[axis] + voxels[axis]
     cells = int(prod(shape))
     totals = zeros((contrib.shape[0], cells))
-    for (c, one) in enumerate(contrib):
-        totals[c] = bincount(flat, weights=one, minlength=cells)
+    # The transpose is a view, so the accumulation writes into `totals` while
+    # adding every channel at once; a repeated cell index accumulates rather
+    # than keeping only the last piece.
+    add.at(totals.T, flat, contrib.T)
     if emptyconst != 0:
         # The empty part of a voxel is what the mesh does not fill. Clipped at
         # zero, because a piece that reaches the boundary can cover a voxel to

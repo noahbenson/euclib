@@ -114,6 +114,29 @@ for cell, count in sorted(tally.items()):
     print(f'voxel {cell}: {count} pieces')
 ```
 
+## The same cut for a surface
+
+`voxel_surface_intersections` asks the same question of a triangle mesh. A
+surface has no volume, so a piece's measure is an area, and the pieces' total
+area is the surface's: the grid changes how the surface is divided among the
+voxels, not how much of it there is.
+
+```{code-cell}
+faces = np.array([[0, 1, 4], [0, 4, 2], [3, 5, 7], [3, 7, 6],
+                  [0, 1, 5], [0, 5, 3], [2, 4, 7], [2, 7, 6],
+                  [0, 3, 6], [0, 6, 2], [1, 4, 7], [1, 7, 5]],
+                 dtype='int64').T
+surface = el.trimesh(corners, faces)
+area_pieces, area_cells = el.voxel_surface_intersections(surface, grid)
+print('pieces       :', area_pieces.topo.simplex_count[2])
+print('area         :', round(float(np.sum(area_pieces.measures)), 6))
+print('surface area :', round(float(np.sum(surface.measures)), 6))
+print('voxels used  :', np.unique(area_cells, axis=1).shape[1])
+```
+
+Each triangle is clipped against the voxels it reaches, and the pieces are
+triangles again; they tile the surface, so their area is the cube's six faces.
+
 ## Figure
 
 The tetrahedral mesh is shown by its bounding surface — the cube's twelve
