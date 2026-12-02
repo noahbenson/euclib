@@ -29,7 +29,8 @@ from __future__ import annotations
 from math import ceil, log2
 
 from numpy import (
-    asarray, concatenate, dot, int64, sqrt)
+    argsort, arange, asarray, concatenate, dot, empty, int64, sqrt,
+    unique)
 
 from immlib import math as imath, to_array
 
@@ -61,28 +62,40 @@ def _split_once(points, tris, /):
     points, tris : numpy.ndarray
         The new positions and the four triangles each old one became.
     '''
+    tris = asarray(tris)
+    if tris.shape[1] == 0:
+        return (points, tris.astype(int64))
     count = points.shape[1]
-    midpoint = {}
-    added = []
-    faces = []
-    for k in range(tris.shape[1]):
-        (a, b, c) = (int(v) for v in tris[:, k])
-        middle = []
-        for (u, v) in ((a, b), (b, c), (c, a)):
-            key = (u, v) if u < v else (v, u)
-            found = midpoint.get(key)
-            if found is None:
-                found = count + len(added)
-                midpoint[key] = found
-                added.append((points[:, u] + points[:, v]) * 0.5)
-            middle.append(found)
-        (ab, bc, ca) = middle
-        # Each piece keeps the parent's winding: its boundary runs the same
-        # way around, so a surface that faced outward still does.
-        faces += [[a, ab, ca], [ab, b, bc], [ca, bc, c], [ab, bc, ca]]
-    if added:
-        points = concatenate([points, asarray(added).T], axis=1)
-    return (points, asarray(faces, dtype=int64).T)
+    # The three edges of every triangle, in the order the four children use
+    # them: ab, bc, ca. Their keys are canonical, so an edge shared by two
+    # triangles is one edge no matter which triangle reaches it first.
+    edges = asarray([tris[[0, 1]], tris[[1, 2]], tris[[2, 0]]])
+    edges = edges.transpose(2, 1, 0)                # (M, 3, 2)
+    keys = asarray(edges.reshape(-1, 2))
+    keys.sort(axis=1)
+    (unique_keys, first, inverse) = unique(keys, axis=0, return_index=True,
+                                           return_inverse=True)
+    # Restore the order the old loop used: the first time each edge is met.
+    order = argsort(first)
+    rank = empty(order.shape, dtype=inverse.dtype)
+    rank[order] = arange(order.size)
+    unique_keys = unique_keys[order]
+    inverse = rank[inverse]
+    added = (points[:, unique_keys[:, 0]]
+             + points[:, unique_keys[:, 1]]) * 0.5
+    indices = count + inverse.reshape(tris.shape[1], 3)
+    (ab, bc, ca) = (indices[:, 0], indices[:, 1], indices[:, 2])
+    (a, b, c) = (tris[0], tris[1], tris[2])
+    child = empty((tris.shape[1], 4, 3), dtype=int64)
+    # Each piece keeps the parent's winding: its boundary runs the same way
+    # around, so a surface that faced outward still does.
+    child[:, 0] = asarray([a, ab, ca]).T
+    child[:, 1] = asarray([ab, b, bc]).T
+    child[:, 2] = asarray([ca, bc, c]).T
+    child[:, 3] = asarray([ab, bc, ca]).T
+    if added.size:
+        points = concatenate([points, added], axis=1)
+    return (points, child.reshape(-1, 3).T)
 
 
 def subdivide(mesh, /, *, iterations=1, max_edge=None):
