@@ -31,7 +31,8 @@ touches can ask for a wider outline.
 from __future__ import annotations
 
 from numpy import (
-    arange, asarray, ceil, clip, eye, float64, int64, meshgrid, zeros)
+    arange, asarray, ceil, clip, cumsum, eye, float64, int64, searchsorted,
+    zeros)
 
 from immlib import math as imath, to_array
 
@@ -168,10 +169,16 @@ def _loops(indices, count, /):
 
 
 def _filled(loops, points, xs, ys, /):
-    '''The cells whose centers are inside an odd number of the loops.'''
-    (grid_x, grid_y) = meshgrid(xs, ys, indexing='ij')
-    (flat_x, flat_y) = (grid_x.reshape(-1), grid_y.reshape(-1))
-    inside = zeros(flat_x.shape, dtype=bool)
+    '''The cells whose centers are inside an odd number of the loops.
+
+    Each edge moves the parity of the cells to the right of its crossing with a
+    row, so a row's crossings are a sequence of toggles rather than a test of
+    every cell. The crossings are accumulated into a per-row difference array
+    and a cumulative sum turns them into the parity.
+    '''
+    (nx, ny) = (xs.size, ys.size)
+    delta = zeros((ny, nx + 1), dtype=int64)
+    rows = arange(ny)
     for order in loops:
         polygon = points[:, order]
         for k in range(len(order)):
@@ -180,36 +187,55 @@ def _filled(loops, points, xs, ys, /):
                         float(polygon[1, (k + 1) % len(order)]))
             if y1 == y2:
                 continue
-            crosses = (y1 > flat_y) != (y2 > flat_y)
-            crossing = x1 + (x2 - x1) * (flat_y - y1) / (y2 - y1)
-            inside ^= crosses & (flat_x < crossing)
-    return inside.reshape(grid_x.shape)
+            crosses = (y1 > ys) != (y2 > ys)
+            if not crosses.any():
+                continue
+            crossing = x1 + (x2 - x1) * (ys[crosses] - y1) / (y2 - y1)
+            # A cell is to the left of the crossing when its center is less
+            # than it; the toggle therefore starts at the first cell whose
+            # center is not less and ends at the row's last cell.
+            stop = searchsorted(xs, crossing, side='left')
+            selected = rows[crosses]
+            delta[selected, 0] += 1
+            delta[selected, stop] -= 1
+    return (cumsum(delta[:, :nx], axis=1) & 1).T.astype(bool)
 
 
 def _outlined(points, indices, xs, ys, half, /):
     '''The cells whose centers are within ``half`` of a segment.'''
-    (grid_x, grid_y) = meshgrid(xs, ys, indexing='ij')
-    (flat_x, flat_y) = (grid_x.reshape(-1), grid_y.reshape(-1))
-    near = zeros(flat_x.shape, dtype=bool)
+    (nx, ny) = (xs.size, ys.size)
+    near = zeros((nx, ny), dtype=bool)
     limit = half * half
     for k in range(indices.shape[1]):
         first = points[:, int(indices[0, k])]
         second = points[:, int(indices[1, k])]
+        # Only the cells in the segment's own neighborhood can be within
+        # `half` of it; the rest of the grid is untouched.
+        low_x = min(first[0], second[0]) - half
+        high_x = max(first[0], second[0]) + half
+        low_y = min(first[1], second[1]) - half
+        high_y = max(first[1], second[1]) + half
+        x0 = int(searchsorted(xs, low_x, side='left'))
+        x1 = int(searchsorted(xs, high_x, side='right'))
+        y0 = int(searchsorted(ys, low_y, side='left'))
+        y1 = int(searchsorted(ys, high_y, side='right'))
+        if x0 >= x1 or y0 >= y1:
+            continue
         step = second - first
         length = float(step @ step)
+        local_x = xs[x0:x1, None]
+        local_y = ys[None, y0:y1]
         if length == 0.0:
-            distance = ((flat_x - first[0]) ** 2
-                        + (flat_y - first[1]) ** 2)
+            distance = (local_x - first[0]) ** 2 + (local_y - first[1]) ** 2
         else:
-            share = clip(((flat_x - first[0]) * step[0]
-                          + (flat_y - first[1]) * step[1]) / length,
+            share = clip(((local_x - first[0]) * step[0]
+                          + (local_y - first[1]) * step[1]) / length,
                          0.0, 1.0)
             closest_x = first[0] + share * step[0]
             closest_y = first[1] + share * step[1]
-            distance = ((flat_x - closest_x) ** 2
-                        + (flat_y - closest_y) ** 2)
-        near |= distance <= limit
-    return near.reshape(grid_x.shape)
+            distance = (local_x - closest_x) ** 2 + (local_y - closest_y) ** 2
+        near[x0:x1, y0:y1] |= distance <= limit
+    return near
 
 
 # The operation ##############################################################
