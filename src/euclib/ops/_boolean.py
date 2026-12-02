@@ -370,17 +370,16 @@ def _oriented(points, tris, which, /):
 
 def _polygons(points, tris, /):
     '''A mesh's triangles as polygons, skipping the ones with no area.'''
-    polygons = []
-    for k in range(tris.shape[1]):
-        (a, b, c) = (points[:, tris[0, k]], points[:, tris[1, k]],
-                     points[:, tris[2, k]])
-        plane = cross(b - a, c - a)
-        length = sqrt(float(plane @ plane))
-        if length == 0.0:
-            continue
-        plane = plane / length
-        polygons.append(_Polygon(asarray([a, b, c]), plane, float(plane @ a)))
-    return polygons
+    corners = points[:, tris]                       # (D, 3, M)
+    planes = cross((corners[:, 1] - corners[:, 0]).T,
+                   (corners[:, 2] - corners[:, 0]).T)  # (M, D)
+    lengths = sqrt((planes * planes).sum(axis=1))
+    keep = lengths > 0.0
+    units = planes[keep] / lengths[keep, None]
+    vertices = corners[:, :, keep].transpose(2, 1, 0)  # (K, 3, D)
+    offsets = (units * vertices[:, 0]).sum(axis=1)
+    return [_Polygon(vertices[k], units[k], float(offsets[k]))
+            for k in range(vertices.shape[0])]
 
 
 def _welded(points, tol, /):
@@ -473,16 +472,10 @@ def _simplified(points, tris, tol, /):
     tris = asarray(tris)
     (_unique, inverse, origin) = _welded(points.T, tol)
     representative = origin[inverse]
-    faces = []
-    for k in range(tris.shape[1]):
-        (a, b, c) = (int(representative[tris[0, k]]),
-                     int(representative[tris[1, k]]),
-                     int(representative[tris[2, k]]))
-        if a != b and b != c and a != c:
-            faces.append((a, b, c))
-    if not faces:
-        return zeros((3, 0), dtype=int)
-    return asarray(faces, dtype=int).T
+    faces = representative[tris]                    # (3, M)
+    keep = ((faces[0] != faces[1]) & (faces[1] != faces[2])
+            & (faces[0] != faces[2]))
+    return asarray(faces[:, keep], dtype=int)
 
 
 def _conform(points, faces, tol, /):
