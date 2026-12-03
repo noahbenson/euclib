@@ -72,7 +72,7 @@ mesh['height']
 
 ## Where to go next
 
-- The [data-type guide](../types/index.md) describes each geometry and topology
+- The [data-type guide](../types/overview.md) describes each geometry and topology
   pair in plain English, with small examples.
 - The [example gallery](../examples/index.md) walks through complete examples,
   each adapted from a test in an established geometry library.

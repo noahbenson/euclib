@@ -28,7 +28,7 @@ project:
         - file: license.md
     - title: Data Types
       children:
-        - file: types/index.md
+        - file: types/overview.md
         - file: types/points.md
         - file: types/segments.md
         - file: types/triangles.md
