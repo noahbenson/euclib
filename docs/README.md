@@ -23,6 +23,8 @@ mirrors the one already used by
   pages are gitignored.
 - `euclib/examples/` — the example gallery. Each page adapts one test from an
   upstream library; see "Provenance" below.
+- `euclib/types/` — the data-type guide: one page per geometry/topology pair,
+  plus an overview of the two-part geometry model.
 - `euclib/examples/_figures/` — the static figures, committed on purpose. A page
   regenerates its figure when it is executed, but the committed copy lets a
   structural build (one without `--execute`) render the images too.

@@ -26,6 +26,15 @@ project:
         - file: intro/getting-started.md
         - file: intro/design.md
         - file: license.md
+    - title: Data Types
+      children:
+        - file: types/index.md
+        - file: types/points.md
+        - file: types/segments.md
+        - file: types/triangles.md
+        - file: types/tetrahedra.md
+        - file: types/prisms.md
+        - file: types/grids.md
     - title: Examples
       children:
         - file: examples/index.md
