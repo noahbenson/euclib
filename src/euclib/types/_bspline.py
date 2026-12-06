@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 ###############################################################################
-# euclib/types/_grid.py
+# euclib/types/_bspline.py
 #
 # AI-ASSISTANCE NOTICE
 # This file was written with AI assistance and has not yet been carefully
@@ -135,7 +135,8 @@ BASES = {2: (bspline2, -1, 3), 3: (bspline3, -1, 4)}
 #: The half a B-spline patch needs in order that a position's nearest three or
 #: four coefficients are the ones that matter, and that the recursion's rate has
 #: decayed below the arithmetic's noise before the data is reached. At the cubic
-#: rate this is under 1e-22 of the data's own scale.
+#: rate ``(sqrt(3) - 2) ** MARGIN`` is about ``5e-19``, below double precision's
+#: roundoff of about ``2.2e-16``.
 MARGIN = 32
 
 
@@ -304,6 +305,12 @@ def _extend_into(padded, margin, border, /):
             padded[:, -margin + k] = inner[:, min(index, period - 1 - index)]
         else:
             period = 2 * length - 2
+            if period == 0:
+                # A single-cell axis has nowhere to reflect to; the cell
+                # stands for itself, as in `_interp._fold`.
+                padded[:, margin - 1 - k] = inner[:, 0]
+                padded[:, -margin + k] = inner[:, 0]
+                continue
             index = (margin - 1 - k) % period
             padded[:, margin - 1 - k] = inner[:, min(index, period - index)
                                                % length]

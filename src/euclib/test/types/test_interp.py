@@ -2609,3 +2609,21 @@ class TestTheInterpolationRegistriesAgree(TestCase):
                 with self.subTest(element=name, method=method):
                     self.assertIn(method, DIFFERENTIABLE)
                     self.assertIn(method, HESSIAN_DIFFERENTIABLE)
+
+
+class TestThePrefilterOnASingleCell(TestCase):
+    '''The degenerate axis the whole-symmetric reflection has to special-case.
+
+    A one-cell axis has a reflection period of zero, so the extension cannot
+    reduce an index modulo it. The cell stands for itself, which is what
+    `_interp._fold` already does; the prefilter must agree instead of raising.
+    '''
+
+    def test_a_one_cell_axis_filters_without_dividing_by_zero(self):
+        from euclib.types import _bspline
+        for border in ('constant', 'half-symmetric', 'whole-symmetric'):
+            with self.subTest(border=border):
+                (coefficients, _) = _bspline.prefilter(
+                    array([[5.0]]), (1,), border, 3)
+                middle = float(ravel(asarray(coefficients))[_bspline.MARGIN])
+                self.assertAlmostEqual(middle, 5.0, places=12)
