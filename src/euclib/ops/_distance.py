@@ -12,10 +12,11 @@ from: ``Geometry.to_local`` already answers every position with the nearest
 position on the geometry, so a distance is the length of the difference between
 a position and its image under that lookup.
 
-These functions examine every simplex of the geometry they are given. The
-accelerations that avoid doing so, and the exact simplex-to-simplex separation
-that a pair of meshes needs, belong to the releases that add octrees and the
-intersection kernels.
+A distance is computed through the geometry's own ``to_local``, so it uses the
+spatial index when the geometry has one and examines every simplex otherwise.
+``separation`` also measures each element of a second simplex geometry against
+the nearby elements of the first, so a pair of meshes that approach between
+their vertices is handled.
 '''
 
 # Dependencies ###############################################################
@@ -44,9 +45,9 @@ def _check_source(a, /):
     Raises
     ------
     TypeError
-        If it is not a geometry.
+        If it provides neither ``to_local`` nor ``to_global``.
     '''
-    if not hasattr(a, 'to_local'):
+    if not (hasattr(a, 'to_local') and hasattr(a, 'to_global')):
         raise TypeError(f"expected a Geometry; found {type(a)}")
 
 
@@ -78,7 +79,8 @@ def distance(a, b, /):
     a : Geometry
         The geometry to measure to.
     b : Geometry or array-like
-        The positions to measure from. A geometry's coordinates are used.
+        The positions to measure from. A geometry contributes its data
+        positions, as ``positions_of`` defines them.
 
     Returns
     -------
@@ -114,7 +116,8 @@ def nearest(a, b, /):
     a : Geometry
         The geometry to search.
     b : Geometry or array-like
-        The positions to search for. A geometry's coordinates are used.
+        The positions to search for. A geometry contributes its data
+        positions, as ``positions_of`` defines them.
 
     Returns
     -------
@@ -131,10 +134,10 @@ def separation(a, b, /):
     '''Returns the smallest distance between two geometries.
 
     The distance is measured from the positions of ``b`` to the geometry ``a``,
-    so it is exact when the closest approach between the two is at one of
-    ``b``'s coordinates. Two meshes that pass close to each other between their
-    vertices are not yet handled; that needs the simplex-to-simplex
-    intersection kernels.
+    and then, when ``b`` is a simplex geometry of order one or more, from each
+    element of ``b`` to the nearby elements of ``a``. The second pass is what
+    finds an approach between vertices; it examines only the elements of ``a``
+    near each of ``b``'s, using the geometry's spatial index.
 
     Parameters
     ----------

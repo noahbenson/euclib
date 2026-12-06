@@ -90,6 +90,13 @@ class TestDistance(TestCase):
         with self.assertRaises(TypeError):
             distance('not-a-geometry', array([[0.], [0.]]))
 
+        class HalfGeometry:
+            def to_local(self, points):
+                return points
+
+        with self.assertRaises(TypeError):
+            distance(HalfGeometry(), array([[0.], [0.]]))
+
     def test_distance_checks_the_dimension(self):
         with self.assertRaises(ValueError):
             distance(_square(), array([[0.], [0.], [0.]]))
