@@ -237,11 +237,14 @@ def fit_line(points, /):
         raise ValueError(
             f"a line needs at least two points; found {count}")
     bare = imath.mag(points)
-    (_centred, u, s) = _decomposed(bare)
-    # The first singular value is how far the points reach along the line. If
-    # they do not reach at all --- every point is the same point --- then any
-    # direction is as good as any other, so none is reported.
-    if _scalar(s[0]) <= _eps(s) * max(dim, count) * _absmax(bare):
+    (centred, u, s) = _decomposed(bare)
+    # The first singular value is how far the points reach along the line.
+    # The threshold is a fraction of the *centred* spread; comparing it with
+    # the uncentred magnitudes would make the answer depend on how far the
+    # cloud sits from the origin. If the points do not reach at all --- every
+    # point is the same point --- then any direction is as good as any other,
+    # so none is reported.
+    if _scalar(s[0]) <= _eps(s) * max(dim, count) * _absmax(centred):
         raise ValueError(
             "a line is not determined when every point is the same point")
     origin = points.sum(axis=1) / count

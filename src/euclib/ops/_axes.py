@@ -148,7 +148,9 @@ def _principal(points, subject, /):
     (centred, u, s) = _decomposed(bare)
     tolerance = _eps(s) * max(dim, count)
     # With no spread at all, every direction is as good as every other one.
-    if _scalar(s[0]) <= tolerance * _absmax(bare):
+    # The comparison is against the centred spread, not the uncentred
+    # magnitudes, so translating the cloud cannot change the answer.
+    if _scalar(s[0]) <= tolerance * _absmax(centred):
         raise ValueError(
             f"{subject} is not determined when every point is the"
             " same point")

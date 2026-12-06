@@ -160,6 +160,16 @@ class TestTheLineFit(TestCase):
         self.assertEqual(str(origin.units), 'meter')
         self.assertFalse(hasattr(direction, 'units'))
 
+    def test_the_line_does_not_depend_on_where_the_cloud_is(self):
+        # Four distinct doubles one spacing apart, a long way from the origin.
+        # The determinacy test must scale with the spread, not with the
+        # distance from zero, or a translated cloud is refused as coincident.
+        step = np.spacing(1e8)
+        points = array([[1e8 + k * step for k in range(4)], [1e8] * 4])
+        (_origin, direction) = fit_line(points)
+        (_origin0, direction0) = fit_line(points - 1e8)
+        self.assertTrue(allclose(direction, direction0, atol=1e-12))
+
     def test_one_point_is_refused(self):
         with self.assertRaises(ValueError):
             fit_line(array([[1.0], [2.0]]))

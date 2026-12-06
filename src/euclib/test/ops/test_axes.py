@@ -155,6 +155,15 @@ class TestThePrincipalAxes(TestCase):
         self.assertEqual(str(origin.units), 'meter')
         self.assertFalse(hasattr(axes, 'units'))
 
+    def test_the_axes_do_not_depend_on_where_the_cloud_is(self):
+        # As for `fit_line`: the refusal test scales with the centred spread,
+        # so the same cloud translated far from the origin is analyzed.
+        step = np.spacing(1e8)
+        points = array([[1e8 + k * step for k in range(4)], [1e8] * 4])
+        (_origin, axes) = principal_axes(points)
+        (_origin0, axes0) = principal_axes(points - 1e8)
+        self.assertTrue(allclose(axes, axes0, atol=1e-12))
+
     def test_coincident_points_are_refused(self):
         with self.assertRaises(ValueError):
             principal_axes(array([[1.0, 1.0, 1.0], [2.0, 2.0, 2.0]]))
