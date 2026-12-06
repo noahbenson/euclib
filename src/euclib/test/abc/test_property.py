@@ -257,6 +257,21 @@ class TestProperty(TestCase):
         with self.assertRaises(TypeError):
             p.withmeta(nonsense=1)
 
+    def test_unknown_constructor_fields_are_refused(self):
+        # The constructor takes the same names `withmeta` does, plus the
+        # gradient. A misspelling is the caller's to see now, not to lose.
+        for bad in ({'nonsense': 1}, {'interp_order': 2},
+                    {'interp': 1, 'bad': 2}):
+            with self.subTest(fields=bad):
+                with self.assertRaises(TypeError):
+                    Property(zeros(5), (5,), **bad)
+        # The names it does take are accepted, including the gradient, and
+        # the deferred builder used by `withprop` refuses them the same way.
+        p = Property(zeros(5), (5,), interp=1, gradient=zeros((2, 5)))
+        self.assertEqual(p.interp, ('polynomial', 1))
+        with self.assertRaises(TypeError):
+            Property._build(zeros(5), (5,), nonsense=1)
+
     def test_copy_revalidates_metadata(self):
         '''A metadata update is checked, so copy() validates too.
 

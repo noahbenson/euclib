@@ -826,6 +826,16 @@ class Property(planobject):
     '''
 
     def __init__(self, value, spatial_shape, **kw):
+        # The fields the constructor takes. An unknown keyword is a mistake in
+        # the caller's spelling --- `interp_order` for `interp`, say --- and is
+        # refused rather than ignored, as it is by `withmeta`.
+        fields = ('backend', 'vartype', 'interp', 'extrap', 'border', 'dtype',
+                  'mask', 'null', 'detach', 'gradient')
+        unknown = sorted(set(kw) - set(fields))
+        if unknown:
+            raise TypeError(
+                f"unknown property field: {', '.join(map(repr, unknown))};"
+                f" expected one of {fields}")
         # A field not given here is taken from `value`, when `value` is a
         # `Property` or a lazy that will yield one; an argument that *is* given
         # always wins. When `value` is neither, the defaults below apply.
