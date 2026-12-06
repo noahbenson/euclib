@@ -25,8 +25,8 @@ element's measure times ``sum(w * f(p))`` over the rule's points.
 **Every rule here has positive weights.** The fewest-point rules at degree 3 have
 one negative weight --- on a triangle at four points and on a tetrahedron at five
 --- which is a needless risk for a library whose results are compared and cached,
-so the degree-3 rules step up to rules with positive weights instead: six points
-on a triangle, and a Gauss-Jacobi product on a tetrahedron. What that costs is
+so the degree-3 rules step up to rules with positive weights instead: four
+points on a triangle, and a Gauss-Jacobi product on a tetrahedron. What that costs is
 points, and what it buys is that no weight can cancel another.
 
 Each rule is checked in the tests by integrating the monomials, which is the only
@@ -251,7 +251,7 @@ def quadrature(order, degree, /):
 
     A rule is chosen for the *highest* degree it must reach: asking for degree 2
     on a triangle gives the three-point rule, and asking for degree 3 gives the
-    six-point one, which reaches degree 4 and so covers it.
+    four-point one, which reaches degree 3 and so covers it.
 
     Parameters
     ----------
