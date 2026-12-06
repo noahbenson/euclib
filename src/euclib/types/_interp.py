@@ -65,6 +65,7 @@ from ..abc._property import (
     INTERP_SUPPORTED, UNSET, normalize_interp)
 from . import _bspline, _clough_tocher, _powell_sabin
 from ._geom import Grid, SegPath, TetMesh, TriMesh
+from ._transform import _in_units
 
 
 #: Relative tolerance for deciding that a position lies on a geometry.
@@ -403,6 +404,19 @@ def interpolate(geom, prop, at, /, interp=UNSET, extrap=UNSET, null=UNSET,
         If the interpolation is recognized but not yet implemented; see
         ``euclib.abc.INTERP_SUPPORTED``.
     '''
+    # Interpolation is a combination with dimensionless weights, so it cannot
+    # change a value's units. The arithmetic below works in magnitudes --- every
+    # method combines bare numbers --- so the property's value and gradient are
+    # reduced here and the units are put back on the result at the end. That
+    # also keeps a caller's unit registry away from immlib's.
+    units = getattr(prop.value, 'units', None)
+    if units is not None:
+        fields = {'value': im.mag(prop.value)}
+        gradient_value = getattr(prop, 'gradient', None)
+        if (gradient_value is not None
+                and getattr(gradient_value, 'units', None) is not None):
+            fields['gradient'] = im.mag(gradient_value)
+        prop = prop.copy(**fields)
     (method, order) = prop.interp if interp is UNSET else normalize_interp(
         interp, prop.vartype)
     if getattr(geom, 'order', None) == 0:
@@ -452,7 +466,9 @@ def interpolate(geom, prop, at, /, interp=UNSET, extrap=UNSET, null=UNSET,
     if outside is not None and extrap is None:
         missed = outside if missed is None else (missed | outside)
     if missed is not None and missed.any():
-        res = _substitute_null(res, missed, null)
+        res = _substitute_null(res, missed, null, units)
+    if units is not None and getattr(res, 'units', None) is None:
+        res = im.quant(res, units)
     return res
 
 
@@ -672,11 +688,13 @@ def _reads_through_a_stack(geom, name, /):
     return asarray(named).ndim == 1 and asarray(named).size > 1
 
 
-def _substitute_null(res, missed, null, /):
+def _substitute_null(res, missed, null, units, /):
     '''Replaces the marked positions of a result with a null value.
 
     The result's channel dimensions are leading, so the mask is broadcast
-    across them.
+    across them. The result is in magnitudes and ``units`` are the property's
+    units, which the null value is converted into and then reduced to its
+    magnitude as well.
     '''
     # Copied through immlib rather than with numpy's `copy`, which a tensor does
     # not have --- and copied rather than viewed, because the array being marked
@@ -684,7 +702,17 @@ def _substitute_null(res, missed, null, /):
     # of zero is a copy in either backend, and keeps whatever graph the array
     # came with.
     res = im.add(im.mag(res), 0)
-    res[(Ellipsis, missed)] = 0 if null is None else null
+    if null is None:
+        fill = 0
+    else:
+        fill = null
+        null_units = getattr(null, 'units', None)
+        if null_units is not None:
+            if units is not None and str(null_units) != str(units):
+                fill = _in_units(im.mag(fill), null_units, units)
+            else:
+                fill = im.mag(fill)
+    res[(Ellipsis, missed)] = fill
     return res
 
 

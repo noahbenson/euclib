@@ -26,7 +26,9 @@ both of its surfaces. Reading a property at those positions is
 
 from __future__ import annotations
 
-from numpy import arange, asarray, meshgrid, stack
+from numpy import arange, asarray, meshgrid, prod, stack
+
+import immlib.math as im
 
 from ..abc import Geometry
 from ..types import Grid, PrismMesh
@@ -43,6 +45,8 @@ def positions_of(geom, /):
     each cell, which is the position its affine carries the cell's index to ---
     not the cell's corner, and not an anchor anywhere else in the cell. A prism
     mesh's lives at both of its surfaces, one value per surface per coordinate.
+    A property transferred onto a prism therefore takes the surfaces as a
+    leading channel axis: its first ``N`` values are the first surface's.
 
     Parameters
     ----------
@@ -71,7 +75,7 @@ def positions_of(geom, /):
         return geom.affine.apply(stack(axes, axis=0))
     if isinstance(geom, PrismMesh):
         # A prism's data lives on both of its surfaces.
-        return asarray(prism_surfaces(geom))
+        return prism_surfaces(geom)
     return geom.coords
 
 
@@ -87,10 +91,16 @@ def prism_surfaces(geom, /):
     -------
     array-like
         A ``(D, 2N)`` matrix whose first ``N`` columns are the first surface
-        and whose second ``N`` are the second.
+        and whose second ``N`` are the second, carrying the coordinates' units
+        when they have any.
     '''
+    lower = geom.coords0
+    upper = geom.coords1
+    if (getattr(lower, 'units', None) is not None
+            or getattr(upper, 'units', None) is not None):
+        return im.concatenate([lower, upper], axis=1)
     from numpy import concatenate
-    return concatenate([asarray(geom.coords0), asarray(geom.coords1)], axis=1)
+    return concatenate([asarray(lower), asarray(upper)], axis=1)
 
 
 # Operations #################################################################
@@ -145,7 +155,8 @@ def transfer(source, target, property, /, name=None, meta=None, **kw):
     Returns
     -------
     Geometry
-        A copy of ``target`` with the sampled property attached.
+        A copy of ``target`` with the sampled property attached. The sampled
+        values keep the source property's units.
 
     Examples
     --------
@@ -161,10 +172,22 @@ def transfer(source, target, property, /, name=None, meta=None, **kw):
     '''
     values = sample(source, target, property, **kw)
     shape = tuple(target.property_shape)
+    if not hasattr(values, 'reshape'):
+        values = asarray(values)
+    count = int(prod(shape))
+    sampled = int(values.shape[-1])
+    if count <= 0 or sampled % count:
+        raise ValueError(
+            f"the target's data lives at {sampled} positions, which is not a"
+            f" whole number of properties of shape {shape}")
     # A geometry's property is shaped like its own components, so a value that
     # was sampled at one position per component is reshaped to suit the target:
-    # a grid's data, for instance, is an image rather than a list of cells.
-    values = asarray(values).reshape(tuple(values.shape[:-1]) + shape)
+    # a grid's data, for instance, is an image rather than a list of cells. A
+    # prism's data lives on both of its surfaces, so the two surfaces become a
+    # leading channel axis: the first N sampled values are the first surface.
+    stacked = sampled // count
+    lead = tuple(values.shape[:-1]) + ((stacked,) if stacked != 1 else ())
+    values = values.reshape(lead + shape)
     return target.withprop(name if name is not None else property, values,
                            **(dict(meta) if meta else {}))
 

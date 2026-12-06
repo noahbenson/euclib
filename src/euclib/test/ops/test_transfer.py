@@ -15,6 +15,8 @@ from unittest import TestCase
 
 from numpy import allclose, arange, array, add as npadd, eye, isnan
 
+from immlib.math import quant
+
 from euclib.ops import positions_of, sample, transfer
 from euclib.types import (
     Grid, GridTopology, PrismMesh, PrismTopology, TetMesh, TetTopology, TriMesh,
@@ -64,6 +66,15 @@ class TestPositions(TestCase):
                        PrismTopology([[0], [1], [2]]))
         self.assertEqual(positions_of(pm).shape, (3, 6))
 
+    def test_a_prism_s_positions_keep_the_coordinates_units(self):
+        lower = array([[0., 1., 0.], [0., 0., 1.], [0., 0., 0.]])
+        pm = PrismMesh(
+            quant(array([lower, lower + array([[0.], [0.], [1.]])]), 'meter'),
+            PrismTopology([[0], [1], [2]]))
+        pos = positions_of(pm)
+        self.assertEqual(str(pos.units), 'meter')
+        self.assertEqual(pos.shape, (3, 6))
+
     def test_positions_of_checks_its_argument(self):
         with self.assertRaises(TypeError):
             positions_of('not-a-geometry')
@@ -98,6 +109,39 @@ class TestTransfer(TestCase):
         g = transfer(_mesh(), _grid(), 'f')
         c = transfer(g, _cloud((0.25, 0.25), (0.75, 0.75)), 'f')
         self.assertTrue(allclose(c['f'], [0.5, 1.5], atol=1e-12))
+
+    def test_the_property_s_units_are_kept(self):
+        mesh = _mesh().withprop(
+            'T', quant(array([0., 1., 1., 2.]), 'kelvin'), interp=1)
+        landed = transfer(mesh, _grid(), 'T')
+        self.assertEqual(str(landed['T'].units), 'kelvin')
+        self.assertTrue(allclose(landed['T'].magnitude,
+                                 [[0., 0.5, 1.], [0.5, 1., 1.5],
+                                  [1., 1.5, 2.]]))
+
+    def test_a_property_lands_on_a_prism_with_a_channel_per_surface(self):
+        tet = TetMesh(array([[0., 1., 0., 0.], [0., 0., 1., 0.],
+                             [0., 0., 0., 1.]]),
+                      TetTopology([[0], [1], [2], [3]]))
+        tet = tet.withprop('f', array([0., 1., 1., 0.]), interp=1)
+        lower = array([[0., 1., 0.], [0., 0., 1.], [0., 0., 0.]])
+        pm = PrismMesh(array([lower, lower + array([[0.], [0.], [1.]])]),
+                       PrismTopology([[0], [1], [2]]))
+        landed = transfer(tet, pm, 'f', extrap=0)
+        self.assertEqual(landed['f'].shape, (2, 3))
+        # The lower surface is the tetrahedron's base, where f = x + y. The
+        # upper surface holds one tetrahedron vertex (f = 0) and two positions
+        # off it, answered by nearest points where f = 0.5.
+        self.assertTrue(allclose(landed['f'], [[0., 1., 1.], [0., 0.5, 0.5]]))
+
+    def test_a_prism_property_lands_on_a_point_cloud(self):
+        lower = array([[0., 1., 0.], [0., 0., 1.], [0., 0., 0.]])
+        pm = PrismMesh(array([lower, lower + array([[0.], [0.], [1.]])]),
+                       PrismTopology([[0], [1], [2]]))
+        pm = pm.withprop('f', array([0., 1., 1.]), interp=1)
+        centre = VertexSet(array([[1. / 3.], [1. / 3.], [0.]]),
+                           VertexTopology([[0]]))
+        self.assertTrue(allclose(transfer(pm, centre, 'f')['f'], [2. / 3.]))
 
     def test_the_property_may_be_renamed(self):
         g = transfer(_mesh(), _grid(), 'f', name='temperature')
