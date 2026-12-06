@@ -105,6 +105,15 @@ class TestAffine(TestCase):
         self.assertNotEqual(a, c)
         self.assertEqual(len({a, b}), 1)
 
+    def test_equality_is_exact_and_agrees_with_the_hash(self):
+        a = affine_translation([1., 2.])
+        matrix = eye(3)
+        matrix[0, 2] = 1.0 + 1e-9
+        matrix[1, 2] = 2.0
+        b = Affine(matrix)
+        self.assertNotEqual(a, b)
+        self.assertEqual(len({a, b}), 2)
+
     def test_backend(self):
         t = Affine(eye(3), backend='numpy')
         self.assertEqual(t.backend, 'numpy')

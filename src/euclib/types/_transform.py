@@ -276,10 +276,18 @@ class Transform(planobject, metaclass=plantypeABC):
         return self.compose(other)
 
     def __eq__(self, other):
+        '''Returns whether another transform has exactly the same matrix.
+
+        Equality is exact rather than approximate so that it agrees with
+        ``__hash__``, as Python requires of a hashable object, and remains
+        transitive. Matrices that differ only in the last bits of a floating
+        point entry are distinct transforms.
+        '''
         if type(other) is not type(self):
             return NotImplemented
         return (self.dim == other.dim
-                and allclose(to_numpy(self.matrix), to_numpy(other.matrix)))
+                and (to_numpy(self.matrix)
+                     == to_numpy(other.matrix)).all())
 
     def __ne__(self, other):
         res = self.__eq__(other)
