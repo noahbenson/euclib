@@ -511,7 +511,6 @@ core_nearest(PyObject *self, PyObject *args)
         }
         found = (npy_intp *)PyArray_DATA(index_out) + position;
         away = (double *)PyArray_DATA(distance_out) + position;
-        npy_intp taken = 0;
 
         nodes.size = 0;
         best.size = 0;
@@ -601,13 +600,11 @@ core_nearest(PyObject *self, PyObject *args)
             for (at = 0; at < best.size; ++at) {
                 found[at * q] = held[at].node;
                 away[at * q] = -held[at].bound;
-                ++taken;
             }
             if (spill != NULL) {
                 free(spill);
             }
         }
-        (void)taken;
     }
     result = Py_BuildValue("NN", (PyObject *)index_out,
                            (PyObject *)distance_out);
@@ -665,8 +662,9 @@ low, high, maxr, item_start, items, child_start, children, centers, radii : nump
     The flattened tree, as `nearest` describes it.\n\
 query : numpy.ndarray\n\
     A ``(D, Q)`` matrix of positions.\n\
-radius : float\n\
-    The radius to search within.\n\
+radius : float or numpy.ndarray\n\
+    The radius to search within: one value for every position, or one per\n\
+    position.\n\
 \n\
 Returns\n\
 -------\n\

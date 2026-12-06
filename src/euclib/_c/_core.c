@@ -834,15 +834,13 @@ core_tetrahedron_box_region(PyObject *self, PyObject *args,
     /* A tetrahedron of no volume encloses nothing. `region_corners` does not
      * see that on its own --- given an exactly flat one it reports a region
      * where the pure-Python kernel reports none --- and the two are documented
-     * as parity-tested counterparts. Measured on the left hemisphere, one such
-     * tetrahedron came back as eight from here and none from there; 4.69% of
+     * as parity-tested counterparts. Measured on the left hemisphere, 4.69% of
      * that mesh's tetrahedra are flat, because a cortical surface is two
      * surfaces that touch.
      *
-     * Both the corners *and* the filling are skipped. An earlier attempt set
-     * `nkept` to zero and left the flow to reach `region_fill`, which then ran
-     * on normals and offsets that had never been computed and returned
-     * nonsense --- 375 tests' worth. */
+     * Both the corners *and* the filling are skipped: `region_fill` reads
+     * normals and offsets that only a non-degenerate tetrahedron produces, so
+     * running it on a flat one would use values that were never computed. */
     {
         const double *c = (const double *)PyArray_DATA(tet);
         double e1[3], e2[3], e3[3], cr[3], det;
