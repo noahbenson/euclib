@@ -338,7 +338,10 @@ def _c1(triangle, samples=_C1_SAMPLES, /):
     for vertex in range(3):
         (k, other) = _holders(vertex)
         for s in [i / (samples - 1) for i in range(samples)]:
-            for component in (0, 1):
+            # Every ambient component: a triangle in space has three, and a
+            # condition that skipped one would leave C1 there to the rank of
+            # the rest of the system rather than stating it.
+            for component in range(triangle.shape[0]):
                 # Two pieces reach this row, so it is their two placements
                 # added rather than written one after the other into one array.
                 tensor = _is_tensor(triangle)
@@ -593,8 +596,8 @@ def edge_data(geom, values, slopes, /):
     Returns
     -------
     dict
-        One entry per edge, keyed by its two corner indices in order, holding
-        the estimate.
+        One entry per edge, keyed by `edge_key`'s ordering --- its two corner
+        indices in coordinate order --- holding the estimate.
     """
     coords = asarray(geom.coords)
     indices = asarray(geom.topo.indices)
@@ -614,7 +617,7 @@ def edge_data(geom, values, slopes, /):
                 else array([0.5, 0.0, 0.5]))
             # The gradient of the patch at the midpoint of that edge.
             direction = gradient(control, coords[:, here], w)
-            key = (min(i, j), max(i, j))
+            key = edge_key(coords, i, j)
             total[key] = total.get(key, 0) + asarray(direction @ across)
             count[key] = count.get(key, 0) + 1
     return {key: total[key] / count[key] for key in total}
@@ -1382,7 +1385,10 @@ def basis_many(triangles, /):
     for vertex in range(3):
         (k, other) = _holders(vertex)
         for s in [i / (_C1_SAMPLES - 1) for i in range(_C1_SAMPLES)]:
-            for component in (0, 1):
+            # The same components as `_c1`: every ambient one, so that the
+            # batched and single-triangle bases state the same conditions on a
+            # triangle in space.
+            for component in range(triangles.shape[1]):
                 parts = []
                 for (piece, sign) in ((k, 1.0), (other, -1.0)):
                     weight = _weights_on_edge(piece, vertex, s)
@@ -1483,9 +1489,9 @@ def edge_data_many(coords, indices, mean, stacked, /):
     Returns
     -------
     array-like
-        The ``(C, E)`` edge numbers, in the coordinates' backend.
+        The ``(C, E)`` edge numbers, in the coordinates' backend: a NumPy
+        array for array coordinates, a tensor for tensor coordinates.
     """
-    import torch
     (dim, count) = (coords.shape[0], coords.shape[1])
     triangles = indices.shape[1]
     values = im.mag(stacked)
@@ -1518,12 +1524,15 @@ def edge_data_many(coords, indices, mean, stacked, /):
     # numbers; and then the average over the triangles sharing each edge.
     per_edge = im.mag(im.einsum('mew,mwc->mec', blocks[:, :, :9], numbers))
     flat = im.mag(im.reshape(per_edge, (triangles * 3, width)))
+    if not _is_tensor(flat):
+        # The averaging is sparse and the numbers are dense, so NumPy does the
+        # product directly; torch is not needed on the array path at all.
+        return (mean @ flat).T
+    import torch
     # The operator is a constant and the values are the caller's, so it is the
     # operator that takes their dtype rather than the reverse --- one built in
     # float64 would otherwise refuse to meet a float32 tensor.
-    entries = torch.as_tensor(mean.data)
-    if _is_tensor(flat):
-        entries = entries.to(flat.dtype)
+    entries = torch.as_tensor(mean.data).to(flat.dtype)
     average = torch.sparse_csr_tensor(
         torch.as_tensor(mean.indptr), torch.as_tensor(mean.indices),
         entries, size=tuple(mean.shape))

@@ -146,6 +146,19 @@ class TestTheReferenceElement(TestCase):
                 worst = max(worst, np.abs(one - two).max())
         self.assertLess(worst, 1e-12)
 
+    def test_the_c1_conditions_cover_every_ambient_component(self):
+        # A triangle in space has three gradient components. The reference
+        # triangle is flat, so its two components are all the reference
+        # conditions can name; on a triangle in space all three must be
+        # stated, or C1 in the third is left to the rank of the rest.
+        space = np.array([[0.0, 1.3, 0.2], [0.0, 0.5, 1.1], [0.2, 0.1, 0.0]])
+        rows = _clough_tocher._c1(space)
+        self.assertEqual(len(rows),
+                         3 * _clough_tocher._C1_SAMPLES * 3)
+        basis = _clough_tocher.basis(space)
+        residual = np.stack([np.asarray(row) @ basis for row in rows])
+        self.assertLess(np.abs(residual).max(), 1e-9)
+
 
 class TestTheEdgeEstimate(TestCase):
     '''The one number a Property has nowhere to keep.
@@ -228,7 +241,13 @@ class TestTheEdgeEstimate(TestCase):
         slopes = np.stack([QUADRATIC_GRADIENT(coords[:, i])
                            for i in range(coords.shape[1])], axis=-1)
         found = _clough_tocher.edge_data(mesh, values, slopes)
-        self.assertIn((1, 2), found)
+        # An edge is named the way `edge_key` names it --- its corners in
+        # coordinate order, not index order --- so the keys are the operator's
+        # edge list and no remap is needed to compare the two.
+        (_, edges, _) = _clough_tocher.edge_operator(coords, np.array(
+            [[0, 1], [1, 3], [2, 2]]))
+        self.assertEqual(set(found), set(edges))
+        self.assertIn((2, 1), found)
         for corners, w in (((0, 1, 2), (0.0, 0.5, 0.5)),
                            ((1, 3, 2), (0.5, 0.0, 0.5))):
             here = coords[:, list(corners)]
@@ -238,7 +257,7 @@ class TestTheEdgeEstimate(TestCase):
             across = _clough_tocher._across_of(coords, 1, 2,
                                                _clough_tocher.plane_normal(here))
             says = _clough_tocher.gradient(patch, here, np.array(w)) @ across
-            self.assertAlmostEqual(says, found[(1, 2)], places=12)
+            self.assertAlmostEqual(says, found[(2, 1)], places=12)
 
 
 class TestTheSplit(TestCase):
@@ -628,7 +647,11 @@ class TestTheEdgeDatumOverTensors(TestCase):
             want = np.asarray(operator @ stacked.T).T
             got = _clough_tocher.edge_data_many(self.COORDS, self.INDICES, mean, stacked)
             with self.subTest(width=width):
-                self.assertLess(np.abs(np.asarray(got) - want).max(), 1e-12)
+                # Array coordinates must give an array: a torch tensor here
+                # would make the array path need torch and break the docstring's
+                # promise that the answer is in the coordinates' backend.
+                self.assertIsInstance(got, np.ndarray)
+                self.assertLess(np.abs(got - want).max(), 1e-12)
         try:
             import torch
         except ImportError:                                  # pragma: no cover

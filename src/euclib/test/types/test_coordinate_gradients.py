@@ -188,8 +188,11 @@ class TestTheCoordinateDerivative(TestCase):
                 self.assertLess(nabs(coords.grad.numpy()[:2]
                                      - want[:2]).max(), 1e-6)
                 # The third row cannot matter: a triangle *is* its plane, so a
-                # position's z does not reach the interpolation at all.
-                self.assertEqual(float(nabs(coords.grad.numpy()[2]).max()), 0.0)
+                # corner's z does not reach the interpolation. The cancellation
+                # is not bitwise once the C1 conditions are stated in every
+                # ambient component, so the zero is held to rounding.
+                self.assertLess(float(nabs(coords.grad.numpy()[2]).max()),
+                                1e-15)
 
     def test_an_estimated_gradient_carries_the_derivative_too(self):
         '''No gradient supplied, so the fit reads one the library estimates.
