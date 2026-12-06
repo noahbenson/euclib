@@ -26,8 +26,10 @@ the corners are welded back together at the end, within a tolerance.
 A boolean operation is only defined for *closed* surfaces, because the
 inside of an open surface is not a solid at all. Both inputs are checked for
 that first, and a surface whose triangles do not join edge to edge is refused.
-The inputs' triangles are also made to wind outward, so a mesh that was built
-inside out is still a solid rather than a hole.
+The inputs' triangles are also made to wind out of the solid --- outward on an
+outer surface and inward on a cavity --- so a mesh that was built inside out is
+still a solid rather than a hole, while a mesh whose nested shells disagree
+about which side is inside is refused.
 '''
 
 # Dependencies ###############################################################
@@ -35,7 +37,8 @@ inside out is still a solid rather than a hole.
 from __future__ import annotations
 
 from numpy import (
-    asarray, concatenate, cross, cumsum, empty, floor, sqrt, zeros)
+    arctan2, asarray, concatenate, cross, cumsum, empty, floor, pi, sqrt,
+    zeros)
 
 from ..types import TriMesh, TriTopology
 from ._common import (
@@ -268,6 +271,30 @@ def _volume(points, tris, /):
                                         corners[:, 2])).sum()) / 6.0
 
 
+def _winding(points, tris, position, /):
+    '''The solid angle a closed triangle surface subtends at a position.
+
+    The triangles' solid angles add up to one whole sphere's worth at a
+    position inside a closed surface wound outward, to minus one inside one
+    wound inward, and to zero outside. Dividing by the whole sphere's solid
+    angle therefore gives the winding number, which is how nesting is decided:
+    unlike a ray, it has no edge or corner for a position to pass exactly
+    through. The triangle formula is Van Oosterom and Strackee's (1983).
+    '''
+    corners = points[:, tris].transpose(2, 1, 0)        # (M, 3, 3)
+    first = corners[:, 0] - position
+    second = corners[:, 1] - position
+    third = corners[:, 2] - position
+    (la, lb, lc) = [sqrt((corner * corner).sum(axis=1))
+                    for corner in (first, second, third)]
+    numerator = (first * cross(second, third)).sum(axis=1)
+    denominator = (la * lb * lc
+                   + la * (second * third).sum(axis=1)
+                   + lb * (third * first).sum(axis=1)
+                   + lc * (first * second).sum(axis=1))
+    return float(arctan2(numerator, denominator).sum()) / (2.0 * pi)
+
+
 def _oriented(points, tris, which, /):
     '''The triangles, wound consistently and outward, or a refusal.
 
@@ -278,13 +305,18 @@ def _oriented(points, tris, which, /):
     --- the seam is invisible until something depends on it --- so the
     windings are repaired here rather than trusted.
 
-    Repair means two things. First, the triangles are walked from one to the
+    Repair means three things. First, the triangles are walked from one to the
     next across their shared edges, and a triangle whose edge is traversed the
     same way as its neighbour's is turned around; if the walk finds a surface
     that cannot be wound consistently, the mesh is not a surface at all and is
-    refused. Second, the whole surface is turned inside out if its signed
-    volume is negative, which is what makes "outward" mean the same thing for
-    every mesh.
+    refused. Second, the connected shells are told apart, and each shell's
+    nesting depth is found from the solid angle the other shells subtend at one
+    of its corners. Third, the shells are wound so that their signs alternate
+    with nesting depth --- a top-level shell outward, a cavity inside it
+    inward, an island inside the cavity outward --- and a shell is turned
+    around if its whole tree is inside out. A shell nested in another that
+    would be inside out on its own is not a solid but a contradiction, and is
+    refused.
 
     Parameters
     ----------
@@ -308,7 +340,9 @@ def _oriented(points, tris, which, /):
         border exactly two triangles leaves the surface open (or overlapping),
         and one that cannot be wound consistently does not bound a solid.
         Either way there is no inside to speak of, so there is no boolean to
-        answer with.
+        answer with. A closed surface whose nested shells disagree about which
+        side is inside is refused for the same reason: a position could then be
+        inside and outside the solid at once.
     '''
     tris = asarray(tris)
     count = tris.shape[1]
@@ -330,10 +364,13 @@ def _oriented(points, tris, which, /):
                 " mesh is not closed: some of its edges are not shared by"
                 " exactly two triangles")
     parity = [-1] * count
+    shell = [-1] * count
+    shells = 0
     for start in range(count):
         if parity[start] >= 0:
             continue
         parity[start] = 0
+        shell[start] = shells
         queue = [start]
         while queue:
             k = queue.pop()
@@ -349,6 +386,7 @@ def _oriented(points, tris, which, /):
                     want = parity[k] ^ (mine == theirs)
                     if parity[other] < 0:
                         parity[other] = want
+                        shell[other] = shells
                         queue.append(other)
                     elif parity[other] != want:
                         raise ValueError(
@@ -356,12 +394,59 @@ def _oriented(points, tris, which, /):
                             f" the {which} mesh cannot be wound consistently:"
                             " it is not an orientable surface, so it does not"
                             " bound a solid")
+        shells += 1
     result = tris.copy()
     for k in range(count):
         if parity[k]:
             result[[1, 2], k] = result[[2, 1], k]
-    if _volume(points, result) < 0.0:
-        result[[1, 2]] = result[[2, 1]]
+    if shells == 0:
+        return result
+    columns = [asarray([k for k in range(count) if shell[k] == s])
+               for s in range(shells)]
+    parts = [result[:, column] for column in columns]
+    volumes = [_volume(points, part) for part in parts]
+    if any(volume == 0.0 for volume in volumes):
+        raise ValueError(
+            f"a boolean operation needs closed surfaces, and the {which} mesh"
+            " has a shell that encloses no volume, which is a degenerate"
+            " surface rather than a solid")
+    # A shell's sign alternates with the number of shells that enclose it: the
+    # outermost winds outward, a cavity inside it inward, an island inside the
+    # cavity outward, and so on. The position tested is one of the shell's own
+    # corners, which lies strictly inside or outside every other shell because
+    # shells do not meet.
+    inside = [[False] * shells for _ in range(shells)]
+    depths = [0] * shells
+    for i in range(shells):
+        corner = points[:, int(parts[i][0, 0])]
+        for j in range(shells):
+            if i != j and abs(_winding(points, parts[j], corner)) > 0.5:
+                inside[i][j] = True
+                depths[i] += 1
+    roots = []
+    for i in range(shells):
+        if depths[i] == 0:
+            roots.append(i)
+        else:
+            roots.append(min((j for j in range(shells) if inside[i][j]),
+                             key=lambda j: depths[j]))
+    signs = [1.0 if volume > 0.0 else -1.0 for volume in volumes]
+    expected = [-1.0 if depth % 2 else 1.0 for depth in depths]
+    for root in set(roots):
+        group = [i for i in range(shells) if roots[i] == root]
+        if all(signs[i] == expected[i] for i in group):
+            continue
+        if all(signs[i] == -expected[i] for i in group):
+            for i in group:
+                column = columns[i]
+                (result[1, column],
+                 result[2, column]) = (result[2, column], result[1, column])
+            continue
+        raise ValueError(
+            f"a boolean operation needs closed surfaces, and the {which} mesh's"
+            " shells are wound inconsistently: a shell nested inside another"
+            " must wind the opposite way, so that one side is inside"
+            " throughout")
     return result
 
 

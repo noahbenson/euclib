@@ -20,7 +20,9 @@ to hide.
 The inputs are checked for the repairs they are allowed to need. A mesh may be
 wound inside out, or written with inconsistent windings, or list one position
 several times; all three are common in files and neither is a reason to refuse
-a solid. A mesh that is genuinely open is a different matter, and is refused.
+a solid. A mesh that is genuinely open is a different matter, and is refused;
+so is one whose nested shells disagree about which side is inside, because no
+single solid would be the answer.
 '''
 
 # Dependencies ###############################################################
@@ -63,6 +65,15 @@ def _cube(low=(0.0, 0.0, 0.0), high=(1.0, 1.0, 1.0), /, tris=_CUBE_TRIS):
                       for k in range(3)]
                      for bit in _CUBE_CORNERS], dtype=float).T
     return trimesh(corners, tris)
+
+
+def _shells(*meshes):
+    '''A mesh holding several closed surfaces, as one geometry.'''
+    points = np.concatenate([asarray(mesh.coords) for mesh in meshes], axis=1)
+    starts = np.cumsum([0] + [mesh.coord_count for mesh in meshes[:-1]])
+    tris = np.concatenate([asarray(mesh.topo.indices) + start
+                           for (mesh, start) in zip(meshes, starts)], axis=1)
+    return trimesh(points, tris)
 
 
 def _sphere(n_lat=8, n_lon=12, /, shift=(0.0, 0.0, 0.0)):
@@ -429,6 +440,40 @@ class TestTheInputs(TestCase):
         union = boolean_union(inside_out, inside_out)
         self.assertAlmostEqual(_volume(union), 1.0, places=12)
         self.assertGreater(_volume(union), 0.0)
+
+    def test_a_cavity_may_be_supplied_as_two_shells(self):
+        # The outer cube winds outward and the cavity inward, which is what
+        # boolean_difference produces and what a hand-built hollow looks like.
+        hollow = _shells(_cube((0.0, 0.0, 0.0), (2.0, 2.0, 2.0)),
+                         _cube((0.5, 0.5, 0.5), (1.5, 1.5, 1.5),
+                               tris=_CUBE_TRIS[::-1]))
+        self.assertAlmostEqual(_volume(boolean_union(hollow, hollow)), 7.0,
+                               places=12)
+
+    def test_nested_shells_wound_the_same_way_are_refused(self):
+        # Two outward shells one inside the other have no consistent inside:
+        # a position between them would be both inside and outside the solid.
+        bad = _shells(_cube((0.0, 0.0, 0.0), (2.0, 2.0, 2.0)),
+                      _cube((0.5, 0.5, 0.5), (1.5, 1.5, 1.5)))
+        with self.assertRaisesRegex(ValueError, 'wound inconsistently'):
+            boolean_union(bad, bad)
+
+    def test_a_hollow_wound_entirely_inside_out_is_repaired(self):
+        # Both shells inverted together are the same solid seen from the
+        # other side, so the whole surface is turned back around.
+        hollow = _shells(_cube((0.0, 0.0, 0.0), (2.0, 2.0, 2.0),
+                               tris=_CUBE_TRIS[::-1]),
+                         _cube((0.5, 0.5, 0.5), (1.5, 1.5, 1.5)))
+        self.assertAlmostEqual(_volume(boolean_union(hollow, hollow)), 7.0,
+                               places=12)
+
+    def test_separate_solids_are_oriented_independently(self):
+        # Disjoint shells enclose separate solids, so one being inside out
+        # says nothing about the other and each is repaired on its own.
+        pair = _shells(_cube(), _cube((3.0, 0.0, 0.0), (4.0, 1.0, 1.0),
+                                      tris=_CUBE_TRIS[::-1]))
+        self.assertAlmostEqual(_volume(boolean_union(pair, pair)), 2.0,
+                               places=12)
 
     def test_a_position_listed_twice_is_one_corner(self):
         # A sphere lists its two poles once per longitude. The mesh is a solid
