@@ -1651,11 +1651,11 @@ def clough_tocher_fit(geom, loc, values, corners, slopes, order, /, *,
         width *= entry
     # An edge's derivative is what the two triangles holding it say, so the
     # estimate is made over the whole mesh and not only where the positions are:
-    # a triangle's patch is built from its own three corners, and those corners
-    # need not be among the positions asked about. Scattering the gathered
-    # values back would leave every other coordinate zero and the estimate would
-    # be taken from a field that is mostly nothing, which is what it did before
-    # `whole` was passed in.
+    # a triangle's patch reads its own three corners plus the slopes on its
+    # edges, and those corners need not be among the positions asked about.
+    # Scattering the gathered values back would leave every other coordinate
+    # zero, so the estimate would come from a field that is mostly nothing
+    # rather than from the edges the fit reads.
     if whole is None:
         raise ValueError(
             "the Clough-Tocher fit needs the property's values at every"
@@ -2251,8 +2251,8 @@ def _stencil_frames(steps, /):
     which is exactly what a stencil arranged symmetrically gives: a square
     lattice's equal spans in two directions, or a flat sheet's third singular
     value sitting at zero. `torch.linalg.svd` warns that its gradients are
-    finite only when the singular values do not repeat, and on such a mesh the
-    derivative of an estimated gradient came back NaN.
+    finite only when the singular values do not repeat, and such a tie leaves
+    the derivative of an estimated gradient undefined --- it comes back NaN.
 
     Gram--Schmidt has no such tie. It selects the stencil's first displacement
     with a useful component, projects the rest onto what has already been

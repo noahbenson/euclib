@@ -772,18 +772,18 @@ class TestSegmentCatmullRom(TestCase):
 class TestATensorValuedProperty(TestCase):
     '''A property whose values are a torch tensor that requires a gradient.
 
-    The reason the interpolation path was rewritten against ``immlib.math``:
-    the values, the positions and a geometry's coordinates may each be a tensor,
-    and if the weights are built with the inputs' arithmetic then the gradient
-    survives. This checks the first of the three -- the values -- for the methods
-    that convolve a kernel, which is where the translation has reached.
+    The values, the positions and a geometry's coordinates may each be a torch
+    tensor; when the weights are built with the inputs' arithmetic the gradient
+    survives. This checks the first of the three -- the values -- for the
+    methods that convolve a kernel.
 
-    The splines are included, and they are the interesting case: theirs is the one
-    method that transforms the *data* before convolving it, so their prefilter is
-    part of the differentiable path rather than beside it. The prefilter's two
-    recursions are Python loops over the array, which torch tracks like any other
-    in-place update, so they needed no rewriting --- only an allocation that
-    follows the values' backend rather than numpy's.
+    The splines are included, and they are the interesting case: theirs is the
+    one method that transforms the *data* before convolving it, so their
+    prefilter is part of the differentiable path rather than beside it. The
+    prefilter's two recursions are Python loops over the array, which torch
+    tracks like any other in-place update, so they need no special handling ---
+    only an allocation that follows the values' backend rather than numpy's,
+    and the rates and margins are plain floats.
     '''
 
     def _torch(self):
@@ -942,13 +942,13 @@ class TestATensorPosition(TestCase):
 
 
 class TestASimplexTensorProperty(TestCase):
-    '''A tensor-valued property on a simplex element, as far as the pass has got.
+    '''A tensor-valued property on a simplex element keeps its graph.
 
-    The grid is done; the simplex elements are being translated. What works here
-    is the entry, which hands the values back rather than converting them, and
-    the linear combination of a position's corner weights --- orders 0 and 1.
-    The fits above linear are the next piece, and their being listed separately
-    here is the report of where the boundary currently is.
+    The entry hands the values back rather than converting them, and the linear
+    combination of a position's corner weights works at orders 0 and 1. The fits
+    above linear are exercised through every simplex method the library
+    implements: Bézier orders 2 and 3, polynomial orders 2 and 3, Catmull–Rom 3,
+    Clough–Tocher 3, and Powell–Sabin 2.
     '''
 
     def _torch(self):
@@ -1095,13 +1095,13 @@ class TestASimplexTensorProperty(TestCase):
         self.assertLess(np.abs(np.asarray(got.detach()) - by_numpy).max(), 1e-12)
 
 
-class TestUnimplementedOrders(TestCase):
-    '''Orders 2 and 3 are refused rather than approximated.'''
+class TestTheHigherOrdersAreBuilt(TestCase):
+    '''Orders 2 and 3 are built, and reproduce at least a linear field.'''
 
     def test_a_higher_order_is_built_for_a_segment(self):
-        # The polynomial method's higher orders are built one element at a time
-        # and a segment's are done, so a path interpolates quadratically and
-        # cubically; see TestSegmentPolynomial for what they compute.
+        # A path fits a quadratic and a cubic on each segment, so it
+        # interpolates at orders 2 and 3; see TestSegmentPolynomial for what the
+        # fits compute.
         for order in (2, 3):
             with self.subTest(order=order):
                 self.assertTrue(
@@ -1109,10 +1109,10 @@ class TestUnimplementedOrders(TestCase):
                                                 interp=('bezier', order))[0])))
 
     def test_a_higher_order_is_built_for_a_tetrahedron(self):
-        # The element-wise fits are built one element at a time, and a
-        # tetrahedron's are done: it fits a quadratic and a cubic through its
-        # values and its corners' gradients. A linear field is what every order
-        # has to reproduce, so that is what both orders are held to.
+        # A tetrahedron fits a quadratic and a cubic through its values and its
+        # corners' gradients. A linear field is what every order has to
+        # reproduce, so both orders are held to the same value at the same
+        # position.
         coords = array([[0., 1., 0., 0.], [0., 0., 1., 0.], [0., 0., 0., 1.]])
         mesh = TetMesh(coords, TetTopology([[0], [1], [2], [3]]))
         mesh = mesh.withprop('t', coords.sum(axis=0)[None, :],
@@ -1473,9 +1473,10 @@ class TestTriangleBezier(TestCase):
                 # A position inside the triangle that has the masked corner,
                 # and one inside the other triangle, which does not.
                 self.assertTrue(isnan(float(asarray(mesh.prop(
-                    'f', at=array([[0.2], [0.2]]), interp=('bezier', order)))[0])))
-                self.assertTrue(isnan(float(asarray(mesh.prop(
-                    'f', at=array([[0.8], [0.8]]), interp=('bezier', order)))[0])))
+                    'f', at=array([[0.8], [0.2]]), interp=('bezier', order)))[0])))
+                unmasked = float(asarray(mesh.prop(
+                    'f', at=array([[0.2], [0.8]]), interp=('bezier', order)))[0])
+                self.assertAlmostEqual(unmasked, self.F(0.2, 0.8), places=12)
 
 
 class TestPointCloudInterpolation(TestCase):
@@ -1905,9 +1906,9 @@ class TestPolynomialMethod(TestCase):
 class TestCloughTocher(TestCase):
     '''The Clough-Tocher method through the engine.
 
-    The element itself is tested in ``test_ct``; what these check is that the
-    engine reaches it, that it is offered where it belongs and nowhere else,
-    and that the field it produces is the one the element was verified to
+    The element itself is tested in ``test_clough_tocher``; what these check is
+    that the engine reaches it, that it is offered where it belongs and nowhere
+    else, and that the field it produces is the one the element was verified to
     compute. The scheme is cubic --- the piecewise *quadratic* one that is
     smooth across the split is Powell-Sabin's --- so order 3 is the only order
     it answers at.
@@ -2061,12 +2062,12 @@ class TestCloughTocherOnATriangleInSpace(TestCase):
 class TestPowellSabin(TestCase):
     '''The Powell-Sabin method through the engine.
 
-    The element itself is tested in ``test_ps``; what these check is that the
-    engine reaches it, that it is offered where it belongs and nowhere else, and
-    that the field it produces is the one the element was verified to compute.
-    The scheme is quadratic --- the piecewise *cubic* one that is C1 across a
-    split of the same kind is Clough-Tocher's --- so order 2 is the only order it
-    answers at.
+    The element itself is tested in ``test_powell_sabin``; what these check is
+    that the engine reaches it, that it is offered where it belongs and nowhere
+    else, and that the field it produces is the one the element was verified to
+    compute. The scheme is quadratic --- the piecewise *cubic* one that is C1
+    across a split of the same kind is Clough-Tocher's --- so order 2 is the
+    only order it answers at.
     '''
 
     #: A square of four corners in two triangles, sharing the diagonal.
@@ -2450,7 +2451,7 @@ class TestThePropertyGradient(TestCase):
                 with self.subTest(method=method, at=(sx, sy)):
                     got = asarray(p.prophess(
                         'q', at=array([[sx], [sy], [0.0]]))).reshape(3, 3)
-                    self.assertTrue(allclose(got.diagonal(), [2.0, 0.0, 0.0],
+                    self.assertTrue(allclose(got, np.diag([2.0, 0.0, 0.0]),
                                              atol=1e-6))
 
 
