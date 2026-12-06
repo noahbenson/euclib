@@ -7,18 +7,15 @@
 # reviewed by a human. Verify behaviour against the tests.
 '''Tests for the test suite itself.
 
-``python -m euclib.test`` loads the test *package* rather than discovering
-modules, because a discovery pass combined with this package's re-exports
-collects every test twice. The re-exports are therefore load-bearing: a module
-whose cases are not re-exported by its package's ``__init__`` is never run by the
-command the workflow uses, however it is written. It is a quiet failure --- the
-suite is smaller than it looks, and nothing says so --- and it happened here: the
-Clough-Tocher, Powell-Sabin, parity and backend tests all ran under
-``unittest discover`` and not under ``python -m euclib.test``.
+``python -m euclib.test`` collects the suite through ``load_tests`` in
+``euclib.test``, which discovers every ``test_*.py`` module under the package
+once and imports each under its own name. There is no re-export list to keep
+up to date: discovery is the single source of the suite, and a module on disk
+is collected unless discovery itself misses it.
 
-This module is the guard. It walks the test package and checks that every test
-module on disk is re-exported, so a new one that is not is a failure rather than
-a silent omission.
+This module is the guard. It walks the suite that ``load_tests`` returns and
+checks that the modules collected are exactly the modules on disk, so a new
+test file that is not collected is a failure rather than a silent omission.
 '''
 
 # Dependencies ###############################################################
