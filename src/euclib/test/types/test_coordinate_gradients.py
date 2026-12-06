@@ -8,13 +8,13 @@
 '''Tests for a geometry whose *coordinates* are a tensor.
 
 The third of the three things a caller may want a derivative through, after the
-property's values and the query's positions, and the one this library had not
-allowed at all: the constructors converted the coordinates with ``asarray``, and
-numpy's ``asarray`` on a tensor that requires a gradient raises rather than
-sharing its memory. So a mesh could not be built on one.
+property's values and the query's positions: a geometry whose coordinates are a
+tensor that requires a gradient, where ``asarray`` would raise rather than
+share the tensor's memory. The constructors keep an array-like's backend, so a
+mesh built on a tensor is a mesh whose coordinates are a tensor.
 
 Two things are being separated here, and the separation is the substance of the
-change rather than an implementation detail.
+interface rather than an implementation detail.
 
 **A selection detaches, and should.** ``nearest_vertices`` and
 ``closest_simplex`` answer with an index. Which simplex is nearest is a
@@ -87,11 +87,11 @@ class TestBuildingOnTensors(TestCase):
         return torch
 
     def test_the_class_and_the_one_line_constructor_both_accept_one(self):
-        '''Both entry points, since they convert differently.
+        '''Both entry points keep a tensor's backend.
 
-        The class never converted; the one-line constructor wrapped the
-        coordinates in ``asarray`` after ``as_coords`` had already left an
-        array-like alone, and that outer call was the whole of the obstacle.
+        The class and the shorthand constructor reach the coordinates through
+        different paths --- the class keeps an array-like as it is, the
+        constructor wraps it --- so both are exercised.
         '''
         torch = self._torch()
         coords = torch.tensor(BASE, dtype=torch.float64, requires_grad=True)
@@ -121,9 +121,9 @@ class TestTheCoordinateDerivative(TestCase):
 
     The difference is what makes this worth more than checking that a gradient
     exists: a path that returned the right value for the wrong reason, or a
-    derivative with a term missing, would fail it. It is also how the one real
-    defect here was found --- an estimate-fed order 3 was out by 0.32 while
-    looking perfectly well-formed.
+    derivative with a term missing, would fail it. An estimate-fed order 3
+    that is out by 0.32 at a mesh scale while looking well-formed is exactly
+    the kind of error it catches.
     '''
 
     def _torch(self):
@@ -136,9 +136,9 @@ class TestTheCoordinateDerivative(TestCase):
     def value(self, coords, method, /):
         '''The interpolation, with the gradient supplied.
 
-        Supplied because an *estimated* one cannot carry the coordinates'
-        derivative --- that is what the test below is about --- and these are
-        checking the derivative that can be had.
+        The affine field's slope is known exactly, so the fixture supplies it;
+        what these check is then the derivative the fit carries, with the
+        estimate held to the same standard by the test below.
         '''
         geom = TriMesh(asarray(coords), TOPOLOGY)
         out = geom.withprop('v', FIELD, gradient=self._gradient()).prop(
@@ -178,10 +178,10 @@ class TestTheCoordinateDerivative(TestCase):
                     (up, down) = (zeros(BASE.shape), zeros(BASE.shape))
                     up[i, j], down[i, j] = step, -step
                     # Both are *added*: `down` carries its own sign, and
-                    # subtracting it here makes the two evaluations the same
-                    # point, so the difference is identically zero and the test
-                    # reports the gradient's magnitude as the error. Which is
-                    # exactly what it did.
+                    # subtracting it here would make the two evaluations the
+                    # same point, so the difference would be identically zero
+                    # and the test would report the gradient's magnitude as
+                    # the error.
                     want[i, j] = (self.value(BASE + up, method)
                                   - self.value(BASE + down, method)) / (2 * step)
             with self.subTest(method=method):
@@ -203,11 +203,11 @@ class TestTheCoordinateDerivative(TestCase):
         `TestTheEstimateAgainstAField`.
 
         On a mesh whose stencils are not symmetric, and that is a real
-        condition rather than a convenience: the frames the fit is written in
-        come from a singular-value decomposition, whose backward is undefined
-        when a stencil's singular values are equal. A single triangle's stencil
-        has them at `[1, 1, 0]`, and the gradient there comes back `nan` ---
-        loudly, at the backward pass, rather than quietly. See the roadmap.
+        condition rather than a convenience: a singular-value decomposition's
+        backward is undefined when a stencil's singular values are equal, so
+        the fit builds its frame by Gram--Schmidt when the coordinates require
+        a gradient instead. The gradient of a fit on a single triangle is
+        therefore finite.
         '''
         torch = self._torch()
         side = 6
@@ -253,8 +253,8 @@ class TestTheCoordinateDerivative(TestCase):
                 self.assertLess(nabs(got - want).max(), 1e-6)
 
     def test_the_same_fit_answers_once_the_gradient_is_supplied(self):
-        '''Which is what says the refusal above is about the estimate and not
-        about tensor coordinates as such.'''
+        '''With the exact slope supplied, the same fit answers and carries
+        the derivative.'''
         torch = self._torch()
         coords = torch.tensor(BASE, dtype=torch.float64, requires_grad=True)
         geom = TriMesh(coords, TOPOLOGY)
