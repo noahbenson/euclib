@@ -14,7 +14,9 @@ from __future__ import annotations
 from unittest import TestCase
 
 from numpy import (
-    allclose, array, inf, isinf, ones, sqrt, zeros)
+    allclose, array, asarray, inf, isinf, ones, sqrt, zeros)
+
+from immlib import math as imath
 
 from euclib.ops import distance, geodesic
 from euclib.types import (
@@ -89,6 +91,22 @@ class TestAlongAPath(TestCase):
     def test_several_sources_take_the_nearest(self):
         path = _path((0., 0.), (3., 0.), (4., 0.))
         self.assertTrue(allclose(geodesic(path, array([0, 2])), [0., 1., 0.]))
+
+    def test_a_quantity_keeps_its_units(self):
+        import pint
+        ureg = pint.UnitRegistry()
+        path = _path((0., 0.), (3., 0.), (4., 0.))
+        metric = SegPath(asarray(path.coords) * ureg.meter, path.topo)
+        field = geodesic(metric, array([0]))
+        self.assertEqual(str(field.units), 'meter')
+        self.assertTrue(allclose(asarray(imath.mag(field)), [0., 3., 4.]))
+
+    def test_a_duplicated_edge_is_one_edge(self):
+        # The same segment listed in both directions is one connection; adding
+        # its length twice would double every distance along it.
+        cycle = SegPath(array([[0., 3.], [0., 0.]]),
+                        SegTopology(array([[0, 1], [1, 0]]), coord_count=2))
+        self.assertTrue(allclose(geodesic(cycle, array([0])), [0., 3.]))
 
 
 class TestAlongASurface(TestCase):

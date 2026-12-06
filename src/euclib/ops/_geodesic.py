@@ -27,7 +27,7 @@ the edge and the paths that run through it; that is left for a later release.
 
 from __future__ import annotations
 
-from numpy import arange, asarray, full, inf, sqrt, zeros
+from numpy import arange, asarray, full, inf, sort, sqrt, unique, zeros
 from scipy.sparse import coo_matrix
 from scipy.sparse.csgraph import dijkstra
 
@@ -103,12 +103,18 @@ def _edge_graph(geom, /):
     if geom.order < 1:
         # A point cloud has no connections for a path to run along.
         return (coo_matrix((count, count)), count)
-    edges = geom.topo.simplices[1]
+    # An undirected edge listed as both ``(a, b)`` and ``(b, a)`` is still one
+    # edge. The endpoints are sorted so that the two directions have one key,
+    # and each key is kept once; otherwise the symmetric sum below would add
+    # the length twice.
+    edges = sort(asarray(geom.topo.simplices[1]), axis=0)
+    (_, first) = unique(edges, axis=1, return_index=True)
+    edges = edges[:, first]
     apart = coords[:, edges[0]] - coords[:, edges[1]]
     lengths = sqrt((apart * apart).sum(axis=0))
     graph = coo_matrix((lengths, (edges[0], edges[1])), shape=(count, count))
-    # A connection runs both ways; ``coo_matrix`` sums the two directions where
-    # both were listed, which is right, since a duplicated edge is one edge.
+    # A connection runs both ways; the transpose supplies the direction the
+    # topology did not list.
     return ((graph + graph.T).tocoo(), count)
 
 
@@ -128,8 +134,9 @@ def geodesic(geom, sources, /):
     Returns
     -------
     numpy.ndarray
-        A length-``coord_count`` vector of distances. A coordinate that no path
-        reaches is infinite, and a source is at distance zero from itself.
+        A length-``coord_count`` vector of distances, carrying the geometry's
+        coordinate units when it has any. A coordinate that no path reaches is
+        infinite, and a source is at distance zero from itself.
 
     Raises
     ------
@@ -155,15 +162,21 @@ def geodesic(geom, sources, /):
             " that is not built yet")
     if not isinstance(geom, SimplexGeometry):
         raise TypeError(f"expected a SimplexGeometry; found {type(geom)}")
+    units = getattr(geom.coords, 'units', None)
     rows = _source_indices(geom, sources)
     (graph, count) = _edge_graph(geom)
     distances = full(count, inf)
     if rows.size == 0:
-        return distances
-    # Every source at once: the shortest of the paths from all of them is the
-    # distance to the nearest, which is what a geodesic distance field is.
-    found = dijkstra(graph, directed=False, indices=rows)
-    return found.min(axis=0) if found.ndim > 1 else found
+        out = distances
+    else:
+        # Every source at once: the shortest of the paths from all of them is
+        # the distance to the nearest, which is what a geodesic distance field
+        # is.
+        found = dijkstra(graph, directed=False, indices=rows)
+        out = found.min(axis=0) if found.ndim > 1 else found
+    # The graph was measured in the coordinates' own unit, so the result is a
+    # length in that unit.
+    return out * units if units is not None else out
 
 
 # Exports ####################################################################
