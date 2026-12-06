@@ -25,7 +25,6 @@ within it counts as meeting.
 from __future__ import annotations
 
 from functools import lru_cache
-from itertools import product
 
 from immlib import to_array
 
@@ -41,11 +40,10 @@ from ..abc import Geometry, UNSET, as_query
 from ..abc._geom import _carried_property
 from ..types._geom import _prop_interp
 from ..types import Grid, SegPath, TriMesh
-from ..utils import (segments_intersect, segments_triangles_intersect,
-                     triangle_box_polygon)
+from ..utils import segments_intersect, segments_triangles_intersect
 from ..utils._quadrature import quadrature
 from ..utils._pycore import polygon_fan
-from ._common import DEFAULT_TOLERANCE
+from ._common import scaled_tolerance
 
 
 # Helpers ####################################################################
@@ -108,9 +106,9 @@ def tolerance_of(geom, /):
     '''
     # The bounding box may be a quantity, whose magnitude is what the extent is
     # measured in; asking for the array directly would warn about the units.
+    # Its two corner columns are the positions `scaled_tolerance` measures.
     box = asarray(getattr(geom.bbox, 'magnitude', geom.bbox))
-    span = float((box[:, 1] - box[:, 0]).max()) if box.size else 1.0
-    return DEFAULT_TOLERANCE * max(span, 1.0)
+    return scaled_tolerance(box)
 
 
 def _nearby(geom, center, radius, /):
@@ -465,11 +463,10 @@ def voxel_intersections(mesh, grid, /, tolerance=None):
     reach_hi = ceil(index_space.max(axis=2) - 0.5).astype(int).clip(
         None, [s - 1 for s in shape])
     spans = (reach_hi - reach_lo + 1).clip(0)          # (M, 3)
-    # A tetrahedron of no volume meets no voxel, and the cut cannot be relied on
-    # to say so: the C kernel returns a region for a flat one where the
-    # A flat tetrahedron (two coincident corners) must reach no voxels: the
-    # region fill otherwise reports tetrahedra for a volume it does not have.
-    # The guard has to skip the region's corners and its filling together.
+    # A flat tetrahedron (two coincident corners) meets no voxel, and the cut
+    # cannot be relied on to say so: the C kernel returns a region for a flat
+    # one. The region fill would otherwise report tetrahedra for a volume it
+    # does not have, so the guard skips the region's corners and its filling.
     # The test is on the simplex's own volume against the cube of its longest
     # edge, so that it means the same for a mesh at any size.
     tet_edges = [index_space[:, :, i] - index_space[:, :, 0] for i in (1, 2, 3)]
@@ -910,7 +907,7 @@ def voxel_surface_intersections(mesh, grid, /, tolerance=None):
     if total == 0:
         empty = _TriMesh(zeros((dim, 0)),
                          _TriTopology(zeros((3, 0), dtype=int), coord_count=0))
-        return (empty, zeros(0, dtype=int), zeros((dim, 0), dtype=int))
+        return (empty, zeros((dim, 0), dtype=int))
     pair_of_tri = repeat(arange(triangles), counts)
     starts = concatenate([[0], cumsum(counts)[:-1]])
     within = arange(total) - repeat(starts, counts)
@@ -975,7 +972,7 @@ def voxel_surface_intersections(mesh, grid, /, tolerance=None):
     return (built, concatenate(voxel_of_piece, axis=1))
 
 
-def _segment_box_interval(a, d, voxel, tol, /):
+def _segment_box_interval(a, d, voxel, /):
     '''The parameter interval over which a segment lies in a voxel's box.
 
     The slab method: a box is three pairs of parallel planes, each cuts the
@@ -990,8 +987,8 @@ def _segment_box_interval(a, d, voxel, tol, /):
         space.
     voxel : sequence of int
         The voxel's index.
-    tol : float
-        How far outside the box a point may lie and still count.
+
+    The box bounds are exact, at ``voxel ± 0.5``.
 
     Returns
     -------
@@ -1018,7 +1015,7 @@ def _segment_box_interval(a, d, voxel, tol, /):
     return (t0, t1)
 
 
-def voxel_segment_intersections(path, grid, /, tolerance=None):
+def voxel_segment_intersections(path, grid, /):
     '''Decomposes a path into the pieces of it that lie within each voxel.
 
     A path has no area and no volume, so this is not the same question the
@@ -1036,9 +1033,6 @@ def voxel_segment_intersections(path, grid, /, tolerance=None):
         The path.
     grid : Grid
         A three-dimensional grid.
-    tolerance : float or None, optional
-        How far outside a voxel a point may lie and still count. The default,
-        ``None``, uses a small fraction of the path's size.
 
     Returns
     -------
@@ -1066,7 +1060,6 @@ def voxel_segment_intersections(path, grid, /, tolerance=None):
         raise ValueError(
             f"a voxel grid has three dimensions; this one has"
             f" {len(grid.shape)}")
-    tol = tolerance_of(path) if tolerance is None else float(tolerance)
     shape = tuple(grid.shape)
     to_index = grid.affine_inverse
     to_global = grid.affine
@@ -1091,7 +1084,7 @@ def voxel_segment_intersections(path, grid, /, tolerance=None):
         for vx in range(lo[0], hi[0] + 1):
             for vy in range(lo[1], hi[1] + 1):
                 for vz in range(lo[2], hi[2] + 1):
-                    (t0, t1) = _segment_box_interval(a, d, (vx, vy, vz), tol)
+                    (t0, t1) = _segment_box_interval(a, d, (vx, vy, vz))
                     if t1 - t0 <= 0.0:
                         continue
                     starts.append(a + t0 * d)

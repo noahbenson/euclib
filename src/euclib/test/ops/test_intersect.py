@@ -501,10 +501,10 @@ class TestVoxelSurfaceIntersections(TestCase):
     '''
 
     def _square(self, /):
-        '''A square of area 0.64, in the plane z = 0.5.'''
+        '''A square of area 0.64, in the plane z = 0.6.'''
         coords = array([[0.1, 0.9, 0.1, 0.9],
                         [0.1, 0.1, 0.9, 0.9],
-                        [0.5, 0.5, 0.5, 0.5]])
+                        [0.6, 0.6, 0.6, 0.6]])
         return TriMesh(coords, TriTopology([[0, 0], [1, 3], [3, 2]]))
 
     def _grid(self, /, step=0.4, count=4):
@@ -522,7 +522,7 @@ class TestVoxelSurfaceIntersections(TestCase):
                                msg=f"the pieces cover {got}, not {want}")
 
     def test_a_surface_lying_in_a_grid_face_is_counted_once(self):
-        # The plane z = 0.5 is a face of the grid when the step is 0.4 and the
+        # The plane z = 0.6 is a face of the grid when the step is 0.4 and the
         # origin is 0. Enumerated with a *closed* extent the triangle would be
         # in the voxel below and the one above, and its area counted twice;
         # voxels are half-open so that a face belongs to the one above.
@@ -531,8 +531,18 @@ class TestVoxelSurfaceIntersections(TestCase):
         want = float(asarray(mesh.measures).sum())
         got = float(asarray(pieces.measures).sum())
         self.assertAlmostEqual(got, want, places=9)
-        self.assertEqual(sorted({int(v) for v in voxels[2]}), [1],
+        self.assertEqual(sorted({int(v) for v in voxels[2]}), [2],
                          "the flat square should be in exactly one layer of z")
+
+    def test_a_surface_that_misses_the_grid_returns_the_same_pair(self):
+        # The empty branch is a documented outcome, and its caller unpacks a
+        # pair, so it must return the pair the non-empty branch does.
+        mesh = TriMesh(array([[0.1, 0.9, 0.1], [0.1, 0.1, 0.9],
+                              [10.0, 10.0, 10.0]]),
+                       TriTopology([[0], [1], [2]]))
+        (pieces, voxels) = voxel_surface_intersections(mesh, self._grid())
+        self.assertEqual(pieces.topo.indices.shape[1], 0)
+        self.assertEqual(voxels.shape, (3, 0))
 
     def test_every_piece_names_its_voxel(self):
         mesh = self._square()
