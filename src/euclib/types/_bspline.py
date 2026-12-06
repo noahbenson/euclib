@@ -253,8 +253,9 @@ def prefilter(values, spatial_shape, border, degree, /):
 
     Returns
     -------
-    coefficients : numpy.ndarray
-        The coefficients, one margin longer at each end of every grid axis.
+    coefficients : array-like
+        The coefficients, one margin longer at each end of every grid axis. A
+        tensor argument gives a tensor.
     first : tuple of int
         The sample index the first entry along each grid axis belongs to, which
         is ``-MARGIN`` for each of them.

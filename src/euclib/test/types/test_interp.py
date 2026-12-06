@@ -2627,3 +2627,16 @@ class TestThePrefilterOnASingleCell(TestCase):
                     array([[5.0]]), (1,), border, 3)
                 middle = float(ravel(asarray(coefficients))[_bspline.MARGIN])
                 self.assertAlmostEqual(middle, 5.0, places=12)
+
+
+class TestTheFixedOrderFits(TestCase):
+    '''Each fixed-order fit refuses an order it cannot construct.'''
+
+    def test_a_fit_refuses_an_order_it_does_not_build(self):
+        from euclib.types import _interp
+        for (name, wrong) in (('clough_tocher_fit', 2),
+                              ('powell_sabin_fit', 3),
+                              ('catmull_rom_fit', 2)):
+            with self.subTest(fit=name):
+                with self.assertRaises(ValueError):
+                    getattr(_interp, name)(None, None, None, None, None, wrong)

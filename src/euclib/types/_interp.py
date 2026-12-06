@@ -22,9 +22,9 @@ property carries metadata at all:
     orders 2 and 3 fit a polynomial of that degree, which needs derivative data
     because an element's values alone do not determine it. The *method* says
     how that fit is made --- the monomial basis by least squares, or the Bernstein
-    control values that keep two elements agreeing on a shared face --- and the
-    fits are built one element at a time: a segment's and a triangle's are done,
-    a tetrahedron's with them, and the rest follow.
+    control values that keep two elements agreeing on a shared face --- with a
+    fit for each element: the segment, the triangle, and the tetrahedron, plus
+    the split-element and Catmull–Rom methods for the triangle.
 ``mask``
     Which components' values are missing. A masked component poisons any blend
     that would have drawn on it, so that a value is never invented from data
@@ -1131,7 +1131,6 @@ def triangle_fit(geom, loc, values, corners, gradient, order, /, *,
     '''
     coords = geom.coords
     dim = coords.shape[0]
-    gradient = gradient
     if gradient.shape[-2] != dim:
         raise ValueError(
             f"the gradient has {gradient.shape[-2]} dimensions, but this"
@@ -1238,7 +1237,6 @@ def tetrahedron_fit(geom, loc, values, corners, gradient, order, /, *,
     '''
     coords = geom.coords
     dim = coords.shape[0]
-    gradient = gradient
     if gradient.shape[-2] != dim:
         raise ValueError(
             f"the gradient has {gradient.shape[-2]} dimensions, but this"
@@ -1538,11 +1536,12 @@ def polynomial_fit(geom, loc, values, corners, gradient, order, /, *,
     # The gradient the data gives, written in the element's own coordinates. A
     # position is ``X_K + J u`` in those coordinates, where ``J`` has the
     # vectors from the last corner to the others as its columns, so the chain
-    # rule says ``grad_x = J^T grad_u`` and ``grad_u = J^T grad_x`` the other
-    # way. The transpose is the whole of it, and it is also a projection: the
-    # element spans K directions however many dimensions the geometry has, and
-    # a gradient with a component across that space has no component left after
-    # the multiply, which is the only part of it the field could have meant.
+    # rule says ``grad_u = J^T grad_x``; the inverse map is
+    # ``grad_x = J^{+,T} grad_u`` with the pseudo-inverse. The transpose is also
+    # a projection: the element spans K directions however many dimensions the
+    # geometry has, and a gradient with a component across that space has no
+    # component left after the multiply, which is the only part of it the field
+    # could have meant.
     origin = ends[:, k, :]                                 # (D, E)
     jacobian = ends[:, :k, :] - origin[:, None, :]         # (D, K, E)
     local = im.einsum('dke,...dce->...kce', jacobian, data_gradient)
@@ -1628,6 +1627,8 @@ def clough_tocher_fit(geom, loc, values, corners, slopes, order, /, *,
     method, which is a different construction.
 
     '''
+    if order != 3:
+        raise ValueError("the Clough–Tocher fit answers at order 3 only")
     coords = geom.coords
     dim = coords.shape[0]
     # A triangle in space is no different to construct on than one in a plane:
@@ -1821,6 +1822,8 @@ def powell_sabin_fit(geom, loc, values, corners, slopes, order, /, *,
     This is the *quadratic* scheme, so it answers at order 2 and no other. The
     cubic scheme that is C1 across a split of the same kind is Clough-Tocher's.
     '''
+    if order != 2:
+        raise ValueError("the Powell–Sabin fit answers at order 2 only")
     coords = geom.coords
     dim = coords.shape[0]
     channels = tuple(values.shape[:-2])
@@ -1980,8 +1983,10 @@ def catmull_rom_fit(geom, loc, values, corners, slopes, order, /, *,
     Raises
     ------
     ValueError
-        If ``whole`` is not given.
+        If ``whole`` is not given, or if ``order`` is not 3.
     '''
+    if order != 3:
+        raise ValueError("the Catmull–Rom fit answers at order 3 only")
     if whole is None:
         raise ValueError(
             "the Catmull-Rom fit reads each vertex's neighbours, which a"
@@ -2691,9 +2696,9 @@ def _interp_grid(geom, prop, loc, method, order, border, /):
 
     Returns
     -------
-    res : numpy.ndarray
+    res : array-like
         The values, with the property's channel dimensions and one value per
-        position.
+        position. A tensor argument gives a tensor.
     drawn : list of tuple of numpy.ndarray
         The cell indices whose values the result draws on, as one index array
         per axis, one entry per contributing cell.
@@ -2840,9 +2845,6 @@ def cubic_kernel(t, alpha=-0.5, /):
     return im.add(inside, outside)
 
 
-#: The one-dimensional kernel each grid method convolves with, its half-width in
-#: cells, and whether it reproduces the data at the samples. A method that is not
-#: here is either order 0, whose rule is not a convolution, or not built.
 #: The kernel each grid method convolves with, the lowest *cell offset* its
 #: stencil uses, and how many cells follow. The B-splines' stencils are of
 #: different widths --- three cells for the quadratic, four for the cubic --- so
@@ -2909,9 +2911,9 @@ def _fit_cells(values, parts, shape, degree, border, /):
 
     Parameters
     ----------
-    values : numpy.ndarray
+    values : array-like
         The property's values, with its channel dimensions leading.
-    parts : sequence of numpy.ndarray
+    parts : sequence of array-like
         The index-space position along each axis, as a length-``Q`` vector.
     shape : tuple of int
         The grid's extent.
@@ -2925,8 +2927,9 @@ def _fit_cells(values, parts, shape, degree, border, /):
 
     Returns
     -------
-    res : numpy.ndarray
-        The values, one per position, with the channel dimensions leading.
+    res : array-like
+        The values, one per position, with the channel dimensions leading. A
+        tensor argument gives a tensor.
     drawn : list of tuple of numpy.ndarray
         The cells the result draws on, as one index array per axis.
     '''
@@ -2988,16 +2991,16 @@ def _convolve_cells(values, parts, shape, kernel, start, count, border,
     The kernel is one-dimensional and applied along each axis in turn, which is
     what "separable" means: a position's weight for a cell is the product of its
     one-dimensional weights along the axes, and the result is the sum over the
-    ``(2*half)**D`` cells of the stencil. A position near an edge straddles cells
+    ``count**D`` cells of the stencil. A position near an edge straddles cells
     that do not exist, and what stands in for them is the ``border`` extension's
     business --- two stencil offsets may even name the same real cell, which is
     why the terms are added rather than assigned.
 
     Parameters
     ----------
-    values : numpy.ndarray
+    values : array-like
         The property's values, with its channel dimensions leading.
-    parts : sequence of numpy.ndarray
+    parts : sequence of array-like
         The index-space position along each axis, as a length-``Q`` vector.
     shape : tuple of int
         The grid's extent.
@@ -3017,8 +3020,9 @@ def _convolve_cells(values, parts, shape, kernel, start, count, border,
 
     Returns
     -------
-    res : numpy.ndarray
-        The values, one per position, with the channel dimensions leading.
+    res : array-like
+        The values, one per position, with the channel dimensions leading. A
+        tensor argument gives a tensor.
     drawn : list of tuple of numpy.ndarray
         The cell indices the result draws on, as one index array per axis.
     '''
