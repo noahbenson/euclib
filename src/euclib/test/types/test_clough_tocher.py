@@ -217,19 +217,28 @@ class TestTheEdgeEstimate(TestCase):
         self.assertLess(worst, 1e-12)
 
     def test_the_two_triangles_sharing_an_edge_agree_on_it(self):
-        # The estimate is the average of the two, and each of them says the
-        # same thing about a quadratic -- which is the property that makes the
-        # elements on either side agree: two quadratics along an edge that
-        # match at both ends and at the middle are the same quadratic.
+        # The estimate is the average of the two triangles' own numbers, and
+        # for a quadratic each triangle's patch is the field itself, so both
+        # say the same thing and the average is exact -- which is the property
+        # that makes the two elements agree along their shared edge.
         mesh = self._mesh()
         coords = self.COORDS
-        values = np.array([[CUBIC(coords[:, i])
+        values = np.array([[QUADRATIC(coords[:, i])
                             for i in range(coords.shape[1])]])[0]
-        slopes = np.stack([CUBIC_GRADIENT(coords[:, i])
+        slopes = np.stack([QUADRATIC_GRADIENT(coords[:, i])
                            for i in range(coords.shape[1])], axis=-1)
         found = _clough_tocher.edge_data(mesh, values, slopes)
-        # The shared edge is the diagonal, between corners 1 and 2.
         self.assertIn((1, 2), found)
+        for corners, w in (((0, 1, 2), (0.0, 0.5, 0.5)),
+                           ((1, 3, 2), (0.5, 0.0, 0.5))):
+            here = coords[:, list(corners)]
+            patch = _clough_tocher._bezier_controls(values[..., list(corners)],
+                                                    slopes[..., list(corners)],
+                                                    here)
+            across = _clough_tocher._across_of(coords, 1, 2,
+                                               _clough_tocher.plane_normal(here))
+            says = _clough_tocher.gradient(patch, here, np.array(w)) @ across
+            self.assertAlmostEqual(says, found[(1, 2)], places=12)
 
 
 class TestTheSplit(TestCase):
@@ -302,9 +311,9 @@ class TestTheElementOnATriangleInSpace(TestCase):
     the data that reaches it: a surface field's ambient gradient has as many
     components as the space has dimensions, and only the ones along the
     triangle's edges are what the element is built from. Read as the gradient's
-    first two coordinate components, as they were, the number is right only when
-    the triangle happens to lie in the first two axes --- and on a triangle that
-    is merely turned it is wrong by more than a fifth of the field's own scale.
+    first two coordinate components, the number is right only when the triangle
+    happens to lie in the first two axes --- on a triangle that is merely turned
+    it misses by a large fraction of the field's own scale.
     '''
 
     #: A triangle carried off every coordinate plane, with no symmetry to hide
@@ -360,9 +369,9 @@ class TestTheElementOnATriangleInSpace(TestCase):
         changes none of the nine numbers a property supplies: each is a value, or
         a derivative along a direction the geometry itself defines, and both move
         with it. Read as the ambient gradient's first two coordinate components,
-        as they were, every number of the second kind changes the moment the
-        triangle is turned --- which is what this guards against, and the reason
-        it is worth having rather than trusting the check above.
+        every number of the second kind changes the moment the triangle is
+        turned --- which is what this guards against, and the reason it is worth
+        having rather than trusting the check above.
 
         The last three --- the derivatives *across* an edge --- are a different
         matter: an across direction is the edge turned a quarter turn, and which
@@ -637,16 +646,16 @@ class TestTheEdgeDatumOverTensors(TestCase):
         '''The whole reason the per-call build exists.
 
         Checked against a central difference rather than for existence: a datum
-        that was merely present would have passed while the fit it feeds was out
-        by 0.19.
+        that merely happened to be present could pass while the fit it feeds
+        was wrong, so the comparison is with the derivative itself.
 
         On coordinates with no near-ties, and that is the point rather than a
         convenience. An edge's identity is its two corners put in order by where
         they are, and a nudge that swaps them is a *discontinuity* --- a
         difference taken across one measures the jump rather than a derivative.
         The mesh the other tests share has corners at (1, 0) and (0, 1), which
-        are one nudge from a tie, and this read `6e5` until it used a mesh with
-        room around each corner.
+        are one nudge from a tie, so this test uses a mesh with room around
+        each corner.
         '''
         try:
             import torch
