@@ -39,7 +39,8 @@ except ImportError:                                  # pragma: no cover
 # The extension ##############################################################
 
 # A failed build is a warning unless the packager asks otherwise.
-OPTIONAL = not environ.get('EUCLIB_REQUIRE_C')
+OPTIONAL = environ.get('EUCLIB_REQUIRE_C', '').strip().lower() not in (
+    '1', 'true', 'yes', 'on')
 
 CORE = Extension(
     'euclib._c._core',
