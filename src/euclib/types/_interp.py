@@ -50,7 +50,7 @@ from math import factorial
 from numpy import (
     arange, argsort, asarray, broadcast_to, clip, concatenate, einsum, eye,
     finfo, flatnonzero, floor, linalg, maximum, minimum, moveaxis, ones, prod,
-    ravel_multi_index, sqrt, unique, where, zeros)
+    ravel_multi_index, sqrt, stack, unique, where, zeros)
 
 # ``immlib.math`` under a short name, as the backend-following operations are
 # called qualified: this module uses numpy's ``where`` for its own arithmetic
@@ -809,13 +809,15 @@ def _interp_simplex(geom, prop, loc, method, order, gradient=None, /):
         # full is (K+1, Q), so it broadcasts against the values' trailing two
         # dimensions however many channel dimensions precede them. A corner
         # whose weight is zero must not contribute, or a missing value there
-        # would poison the result through 0 * nan.
+        # would poison the result through 0 * nan. The zero branch must be a
+        # zero built from the values' own shape rather than the values scaled
+        # by zero, which would remain nan where a value is missing.
         # Through immlib, so a tensor of values mixed with numpy weights is
         # promoted rather than reaching numpy's reflected operator, and the zero
         # it is guarded against is one in the values' own backend.
         drawn = im.greater(full, 0)
         res = im.mag(im.sum(im.where(drawn, im.multiply(values, full),
-                                     im.multiply(values, 0.0)), axis=-2))
+                                     im.zeros_like(values)), axis=-2))
     return (res, corners, drawn)
 
 
@@ -1983,7 +1985,8 @@ def catmull_rom_fit(geom, loc, values, corners, slopes, order, /, *,
     Raises
     ------
     ValueError
-        If ``whole`` is not given, or if ``order`` is not 3.
+        If ``whole`` is not given, if ``order`` is not 3, or if a vertex meets
+        more than two neighbours, which is a branch rather than a curve.
     '''
     if order != 3:
         raise ValueError("the Catmull–Rom fit answers at order 3 only")
@@ -1999,6 +2002,16 @@ def catmull_rom_fit(geom, loc, values, corners, slopes, order, /, *,
     for (u, v) in zip(indices[0], indices[1]):
         neighbours[int(u)].add(int(v))
         neighbours[int(v)].add(int(u))
+    # The rule is a curve's: a vertex's other neighbour is unambiguous only
+    # where the vertex lies between two segments. A branch has as many
+    # one-sided differences as it has other neighbours, and the lowest-index
+    # one would make the answer depend on the numbering rather than on the
+    # geometry.
+    crowded = [i for (i, near) in enumerate(neighbours) if len(near) > 2]
+    if crowded:
+        raise ValueError(
+            f"the Catmull-Rom fit follows a curve, but vertex {crowded[0]}"
+            f" meets {len(neighbours[crowded[0]])} neighbours")
 
     def slope_towards(here, forward, /):
         '''The slope at a vertex, travelling towards one of its neighbours.
@@ -2469,11 +2482,13 @@ def _gradient_blocks(coords, edges, order, /):
                             rtol=(max(design.shape[1], design.shape[2])
                                   * _FLOAT_EPSILON)))
                         # The operator: what the gradient is, per unit of each
-                        # stencil coordinate's value.
+                        # stencil coordinate's value. Each settled row is
+                        # multiplied by *its own* frame --- the one the design
+                        # was written in --- so the selection follows `chosen`.
                         yield (block[chosen], points[chosen],
                                im.mag(im.einsum(
                                    'grm,grd->gdm', local[:, linear, :],
-                                   here_frames[:len(chosen)][:, :room, :])))
+                                   here_frames[settled][:, :room, :])))
                     growing.extend(block[rows[~settled]].tolist())
             start = stop
         # What is left grows by a ring of the neighbourhood, unless the geometry
@@ -2699,9 +2714,10 @@ def _interp_grid(geom, prop, loc, method, order, border, /):
     res : array-like
         The values, with the property's channel dimensions and one value per
         position. A tensor argument gives a tensor.
-    drawn : list of tuple of numpy.ndarray
+    drawn : list of ``(indices, active)`` pairs
         The cell indices whose values the result draws on, as one index array
-        per axis, one entry per contributing cell.
+        per axis with the position axis last, and the positions at which each
+        cell has a nonzero weight.
     '''
     shape = tuple(geom.shape)
     parts = [_flat(getattr(loc, f)) for f in loc._fields]
@@ -2713,7 +2729,8 @@ def _interp_grid(geom, prop, loc, method, order, border, /):
     values = prop.value
     if order == 0:
         idx = tuple(_nearest_cell(p, s) for (p, s) in zip(parts, shape))
-        return (values[(Ellipsis,) + idx], [idx])
+        return (values[(Ellipsis,) + idx],
+                [(idx, ones(parts[0].shape[0], dtype=bool))])
     if method == 'polynomial' and order in _GRID_FIT_ORDERS:
         # A fit of a block of cells, not a convolution of a kernel.
         return _fit_cells(values, parts, shape, order, border)
@@ -2930,8 +2947,10 @@ def _fit_cells(values, parts, shape, degree, border, /):
     res : array-like
         The values, one per position, with the channel dimensions leading. A
         tensor argument gives a tensor.
-    drawn : list of tuple of numpy.ndarray
-        The cells the result draws on, as one index array per axis.
+    drawn : list of ``(indices, active)`` pairs
+        The cells the result draws on, as one index array per axis with the
+        position axis last, and the positions at which each cell has a nonzero
+        weight. Every cell of a block enters the fit, so every entry is active.
     '''
     (d, q) = (len(shape), parts[0].shape[0])
     width = _half_width(degree, d)
@@ -2947,7 +2966,7 @@ def _fit_cells(values, parts, shape, degree, border, /):
     got_all = []
     offsets = asarray(list(product(range(-width, width + 1), repeat=d)))
     scale = width + 0.5
-    drawn = []
+    drawn_cells = []
     for at in range(q):
         # The block a position fits over is chosen, like a kernel's stencil, so
         # the position is detached to read it: nothing downstream of the choice
@@ -2979,7 +2998,12 @@ def _fit_cells(values, parts, shape, degree, border, /):
         # right-hand side immlib's ``lstsq`` asks for amounts to.
         got = im.lstsq(design, im.reshape(block, (len(cells), -1)))[0][constant]
         got_all.append(im.reshape(got, channels))
-        drawn.append(tuple(index))
+        drawn_cells.append(index)
+    # Every cell of a position's block enters its fit: there is no kernel
+    # weight to exclude one. The cell axis leads and the position axis is last,
+    # so the active vector marks every position.
+    drawn = ([] if not drawn_cells else [
+        (tuple(stack(drawn_cells, axis=-1)), ones(q, dtype=bool))])
     return (im.mag(im.stack(got_all, axis=-1)), drawn)
 
 
@@ -3023,8 +3047,9 @@ def _convolve_cells(values, parts, shape, kernel, start, count, border,
     res : array-like
         The values, one per position, with the channel dimensions leading. A
         tensor argument gives a tensor.
-    drawn : list of tuple of numpy.ndarray
-        The cell indices the result draws on, as one index array per axis.
+    drawn : list of ``(indices, active)`` pairs
+        The cell indices the result draws on, as one index array per axis, and
+        the positions at which each cell's weight is nonzero.
     '''
     d = len(shape)
     q = parts[0].shape[0]
@@ -3076,13 +3101,15 @@ def _convolve_cells(values, parts, shape, kernel, start, count, border,
         # weight being *zero* and not on its sign: a cubic kernel's weights are
         # negative on part of its stencil, and that is where its sharpness comes
         # from, so discarding them would quietly turn the method into a blurrier
-        # one. The zero it is compared against is the term's own, so that it is
-        # a zero in the values' backend.
+        # one. The zero branch is built from the term's shape rather than by
+        # scaling the term, which would remain nan where the value is missing;
+        # `immlib` keeps it in the values' backend and units.
         term = im.multiply(values[(Ellipsis,) + tuple(idx)], weight)
-        term = im.where(weight != 0, term, im.multiply(term, 0))
+        term = im.where(weight != 0, term, im.zeros_like(term))
         res = term if res is None else im.add(res, term)
         total = weight if total is None else im.add(total, weight)
-        drawn.append(tuple(idx))
+        drawn.append((tuple(idx), to_array(im.not_equal(weight, 0),
+                                           detach=True).astype(bool)))
     if normalize:
         # The weights of a normalized kernel sum to one at every position, so
         # dividing by their sum is what makes a constant field come back
@@ -3125,8 +3152,11 @@ def _masked_grid(mask, drawn, /):
     ----------
     mask : array-like or None
         The property's mask, with the grid's shape.
-    drawn : list of tuple of numpy.ndarray
-        The cell indices each result draws on.
+    drawn : list of ``(indices, active)`` pairs
+        The cells each result draws on, one index array per axis with the cell
+        axes leading and the position axis last, and the positions at which
+        each cell's weight is nonzero. A cell that does not enter a position's
+        blend does not poison it there.
 
     Returns
     -------
@@ -3137,9 +3167,13 @@ def _masked_grid(mask, drawn, /):
         return None
     flat = asarray(mask).reshape(-1)
     missed = None
-    for idx in drawn:
+    for (idx, active) in drawn:
         at = ravel_multi_index([i.reshape(-1) for i in idx], asarray(mask).shape)
-        hit = flat[at]
+        hit = flat[at].reshape(asarray(idx[0]).shape) & active
+        if hit.size == 0:
+            continue
+        # The cells are the leading axes; the last axis is the position.
+        hit = hit.reshape(-1, hit.shape[-1]).any(axis=0)
         missed = hit if missed is None else (missed | hit)
     return missed
 

@@ -85,6 +85,13 @@ class TestLinearInterpolation(TestCase):
         at = array([[0.25, 1.75], [0., 0.]])
         self.assertTrue(allclose(p.prop('x', at=at), [0.25, 1.75]))
 
+    def test_a_missing_value_at_a_zero_weight_node_does_not_poison(self):
+        path = SegPath(array([[0., 1.], [0., 0.]]), SegTopology([[0], [1]]))
+        p = path.withprop('t', array([1., nan]))
+        # At the first node the nan node's weight is zero, so it must not
+        # enter the blend at all.
+        self.assertAlmostEqual(_scalar(p, 't', array([[0.], [0.]])), 1.0)
+
 
 class TestNearestInterpolation(TestCase):
     '''Order 0 takes the nearest component's value.'''
@@ -198,6 +205,15 @@ class TestMasks(TestCase):
         # ...and to (0.4, 0) is node 0, which is.
         self.assertTrue(isnan(_scalar(p, 't', array([[0.4], [0.]]))))
 
+    def test_a_masked_cell_a_kernel_does_not_weigh_does_not_poison(self):
+        # At a sample position the cubic kernel's weight is exactly zero off
+        # the centre, so a mask there describes a cell the blend does not use.
+        p = Grid(eye(2), GridTopology((5,))).withprop(
+            'v', arange(5.), mask=array([True, False, False, False, False]))
+        at = p.topo.Loc(sx=array([1.0]))
+        got = ravel(asarray(p.prop('v', at=at, interp=('catmull-rom', 3))))
+        self.assertAlmostEqual(float(got[0]), 1.0)
+
 
 class TestGridInterpolation(TestCase):
     '''Interpolation over a grid.'''
@@ -271,6 +287,16 @@ class TestGridCubic(TestCase):
         got = ravel(asarray(carried.prop('v', at=at,
                                          interp=('catmull-rom', 3))))
         self.assertLess(np.abs(got - data).max(), 1e-10)
+
+    def test_a_missing_value_a_kernel_does_not_weigh_does_not_poison(self):
+        carried = Grid(eye(2), GridTopology((5,))).withprop(
+            'v', array([nan, 1., 2., 3., 4.]))
+        at = carried.topo.Loc(sx=array([1.0]))
+        got = ravel(asarray(carried.prop('v', at=at,
+                                         interp=('catmull-rom', 3))))
+        # At a sample position every other cell's weight is exactly zero, so
+        # the missing first value must not reach the sum.
+        self.assertAlmostEqual(float(got[0]), 1.0)
 
     def test_its_slope_is_continuous_across_a_sample(self):
         # The property the method is chosen for: linear interpolation's slope
@@ -758,6 +784,18 @@ class TestSegmentCatmullRom(TestCase):
         by_grid = ravel(asarray(grid.prop('f', at=at,
                                           interp=('catmull-rom', 3))))
         self.assertLess(np.abs(by_path - by_grid).max(), 1e-12)
+
+    def test_a_branch_is_refused(self):
+        # A vertex in three segments has three one-sided differences, and the
+        # rule is a curve's: there is no "other" neighbour to take.
+        centre = array([0., 0.])
+        coords = stack([centre, array([1., 1.]), array([-1., 1.]),
+                        array([0., -1.])], axis=1)
+        star = SegPath(coords, SegTopology([[0, 0, 0], [1, 2, 3]]))
+        carried = star.withprop('v', array([[0., 1., 2., 3.]]))
+        at = star.topo.Loc(index=array([0]), weight=array([[0.5]]))
+        with self.assertRaisesRegex(ValueError, 'curve'):
+            carried.prop('v', at=at, interp=('catmull-rom', 3))
 
     def test_a_segment_offers_it_at_order_three_and_no_other(self):
         from euclib.abc import supported_interp
@@ -2333,6 +2371,51 @@ class TestTheEstimateAgainstAField(TestCase):
             want = slope[:, None] * np.ones((1, coords.shape[1]))
             with self.subTest(order=order):
                 self.assertLess(np.abs(got - want).max(), 1e-9)
+
+    def test_a_settled_stencil_uses_its_own_frame(self):
+        '''Every stencil's design is written in that stencil's own frame.
+
+        Two disconnected stars in space put a rank-deficient and a
+        full-rank design in one block and in one room group: the first
+        centre's neighbours lie on a parabola, where a quadratic has one
+        relation among its monomials, and the second's lie on a tilted plane.
+        The settled rows are not a prefix of the block, so the operator must
+        select each row's frame by the same selection as its design.
+        '''
+        from euclib.types._interp import _gradient_blocks
+        ts = array([-1.5, -1.0, -0.5, 0.5, 1.0, 1.5])
+        parabola = stack([ts, ts ** 2, zeros(ts.shape)])
+        angles = array([0.3, 1.3, 2.2, 3.0, 4.1, 5.0])
+        # The plane z = 5 + x + y, written as offsets from its centre.
+        tilted = stack([cos(angles), sin(angles),
+                        cos(angles) + sin(angles)])
+        coords = concatenate([
+            concatenate([zeros((3, 1)), parabola], axis=1),
+            concatenate([array([[0.], [0.], [5.]]),
+                         array([[0.], [0.], [5.]]) + tilted], axis=1)],
+            axis=1)
+        edges = []
+        for base in (0, 7):
+            for k in range(6):
+                edges.append((base, base + 1 + k))
+                edges.append((base + 1 + k, base + 1 + (k + 1) % 6))
+        edges = array(edges).T
+        field = lambda p: p[2] ** 2 + p[0] + 2.0 * p[1]
+        values = field(coords)
+        # The gradient of the field at the tilted centre, projected onto its
+        # own plane, is the answer that plane's stencil can determine.
+        normal = array([-1.0, -1.0, 1.0])
+        slope = array([1.0, 2.0, 2.0 * 5.0])
+        want = slope - normal * (slope @ normal) / (normal @ normal)
+        found = False
+        for (block, points, operator) in _gradient_blocks(coords, edges, 2):
+            for (g, i) in enumerate(block):
+                if i != 7:
+                    continue
+                got = operator[g] @ values[points[g]]
+                self.assertLess(np.abs(got - want).max(), 1e-9)
+                found = True
+        self.assertTrue(found, "the tilted centre was never settled")
 
 
 class TestThePropertyGradient(TestCase):
