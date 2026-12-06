@@ -127,6 +127,22 @@ class TestTheOperators(TestCase):
         self.assertTrue(allclose(M.diagonal(), [0.5, 1.0, 0.5]))
         self.assertAlmostEqual(float(M.sum()), 2.0, places=12)
 
+    def test_the_operator_scales_as_the_inverse_square_of_the_length(self):
+        # `M^-1 L` is the Laplace--Beltrami operator, so its eigenvalues carry
+        # units of inverse length squared: on the unit right triangle they are
+        # 8 and 4 (and 0), and scaling the mesh by ten divides them by a
+        # hundred. That is why a step of one is not the same step on two meshes
+        # of different size, and why the eigenvalues are not bounded by two.
+        (coords, indices) = _right_triangle()
+        spectra = []
+        for scale in (1.0, 10.0):
+            L = _stiffness(coords * scale, indices).todense()
+            M = _mass(coords * scale, indices).todense()
+            spectra.append(
+                np.sort(np.linalg.eigvals(np.linalg.solve(M, L)).real))
+        self.assertTrue(allclose(spectra[0], [0.0, 4.0, 8.0]))
+        self.assertTrue(allclose(spectra[1], spectra[0] / 100.0))
+
 class TestTheSmoothingStep(TestCase):
     '''One step of the diffusion equation.'''
 

@@ -29,9 +29,14 @@ mass matrix's row sum and sums to the simplex's measure. On a segment the
 Voronoi construction gives nothing at all, and the lumped mass gives each
 endpoint half its length.
 
-The Laplacian is normalized by the mass before it is used, so that the step size
-is dimensionless: `M^-1 L` has eigenvalues in [0, 2] whatever the mesh's size or
-shape, and a step of one means the same thing on every mesh.
+The Laplacian is normalized by the mass before it is used, which makes it the
+discrete Laplace--Beltrami operator: `M^-1 L` carries units of inverse length
+squared, and its eigenvalues scale as the inverse square of the mesh's size.
+On the unit right triangle they are 8 and 4, and scaling the mesh by ten
+divides them by a hundred; a step of one is therefore not the same step on two
+meshes of different size, since the step has units of length squared. The
+implicit update is stable at any positive step, the explicit one only below
+twice the largest eigenvalue's reciprocal, which the mesh decides.
 '''
 
 # Dependencies ###############################################################
@@ -277,10 +282,11 @@ def _smooth_values(values, coords, indices, /, loglambda=0.0,
     '''Smooths a value array over a simplex mesh.
 
     One step of the diffusion equation, with the cotangent Laplacian and Meyer's
-    mixed mass. The operator is `M^-1 L`, which is dimensionless --- its
-    eigenvalues lie in [0, 2] whatever the mesh's size or shape --- so a step of
-    one means the same thing on every mesh, and `loglambda` is exponential in it
-    so that linear changes in the parameter are multiplicative in the step.
+    mixed mass. The operator is `M^-1 L`, the discrete Laplace--Beltrami
+    operator, whose eigenvalues carry units of inverse length squared and scale
+    with the mesh's size; the step therefore has units of length squared, and
+    `loglambda` is exponential in it so that linear changes in the parameter are
+    multiplicative in the step.
 
     Parameters
     ----------
@@ -290,7 +296,8 @@ def _smooth_values(values, coords, indices, /, loglambda=0.0,
     coords, indices : numpy.ndarray
         The mesh's coordinates and its ``(K+1, M)`` matrix of corners.
     loglambda : float, optional
-        The logarithm of the step. The default, ``0``, is a step of one.
+        The logarithm of the step, which has units of length squared. The
+        default, ``0``, is a step of one.
     method : str, optional
         ``'implicit'``, the default, which is stable at any step, or
         ``'explicit'``, which is cheaper per step and stable only below a bound
