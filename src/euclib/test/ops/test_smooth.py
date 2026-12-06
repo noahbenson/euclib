@@ -211,6 +211,13 @@ class TestTheSmoothOperation(TestCase):
         self.assertAlmostEqual(float(kept[2, 2, 2]), 10.0, places=6)
         self.assertAlmostEqual(float(kept[1, 2, 2]), 0.0, places=6)
 
+    def test_a_tuple_property_name_is_a_name(self):
+        (coords, _) = _square()
+        bump = (coords[0] - 1.5) ** 2 + (coords[1] - 1.5) ** 2
+        mesh = self._mesh().withprop((0, 'b'), bump)
+        self.assertTrue(allclose(asarray(smooth(mesh, (0, 'b')).value),
+                                 asarray(smooth(mesh, bump).value)))
+
 def _cube():
     '''The unit cube as six tetrahedra, all eight vertices on its skin.'''
     coords = asarray([[0., 1., 0., 0., 1., 1., 0., 1.],
@@ -292,6 +299,30 @@ class TestTheImageKernels(TestCase):
                 from euclib.ops import smooth as smooth_op
                 self.assertTrue(allclose(
                     asarray(smooth_op(held, 'c', kernel=kernel).value), 3.0))
+
+    def test_an_unknown_border_is_refused(self):
+        from euclib.types import Grid, GridTopology
+        grid = Grid(eye(4), GridTopology((5, 5, 5)))
+        held = grid.withprop('c', zeros((5, 5, 5)))
+        with self.assertRaises(ValueError):
+            smooth(held, 'c', border='bogus')
+
+    def test_a_bilateral_range_width_must_be_positive(self):
+        from euclib.types import Grid, GridTopology
+        grid = Grid(eye(4), GridTopology((5, 5, 5)))
+        held = grid.withprop('c', zeros((5, 5, 5)))
+        for rangesigma in (0.0, -1.0):
+            with self.subTest(rangesigma=rangesigma):
+                with self.assertRaises(ValueError):
+                    smooth(held, 'c', kernel='bilateral',
+                           rangesigma=rangesigma)
+
+    def test_a_nonpositive_bilateral_sigma_is_a_copy(self):
+        from euclib.types import Grid, GridTopology
+        grid = Grid(eye(4), GridTopology((5, 5, 5)))
+        held = grid.withprop('c', ones((5, 5, 5)) * 3.0)
+        out = asarray(smooth(held, 'c', kernel='bilateral', sigma=0.0).value)
+        self.assertTrue(allclose(out, 3.0))
 
 class TestTheTensorPath(TestCase):
     '''That a tensor is smoothed as a tensor, its gradient intact.'''

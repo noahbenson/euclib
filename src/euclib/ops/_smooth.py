@@ -39,6 +39,8 @@ from numpy import (add, arange, asarray, broadcast_to, concatenate, isin,
                    maximum, minimum, ones, sort, sqrt, unique, where, zeros)
 from scipy.sparse import coo_matrix
 
+from immlib import math as imath, to_array
+
 from ..abc import SimplexGeometry
 from ..utils import simplex_measures
 
@@ -108,7 +110,8 @@ def _stiffness(coords, indices, /):
     size = int(indices.max()) + 1 if indices.size else 0
     ends = coords[:, indices]                          # (D, K+1, M)
     jac = ends[:, :k, :] - ends[:, k:k + 1, :]         # (D, K, M)
-    measure = asarray(simplex_measures(coords, indices))
+    measure = to_array(imath.mag(simplex_measures(coords, indices)),
+                       detach=True)
     # The barycentric gradient of each of the first K corners; the last is the
     # negative of their sum, since the weights add to one.
     grad = linalg.pinv(jac.transpose(2, 0, 1))         # (M, K, D)
@@ -134,7 +137,7 @@ def _mass(coords, indices, /):
     coords = asarray(coords)
     indices = asarray(indices)
     (count, number) = indices.shape
-    area = asarray(simplex_measures(coords, indices))
+    area = to_array(imath.mag(simplex_measures(coords, indices)), detach=True)
     cot = _cotangents(coords, indices)
     size = int(indices.max()) + 1 if indices.size else 0
     out = zeros(size)
@@ -328,6 +331,19 @@ def _smooth_values(values, coords, indices, /, loglambda=0.0,
     out[:, free] = solved.T
     return out.reshape(shape + (out.shape[-1],))
 
+def _named(values, /):
+    '''Whether ``values`` is a property name rather than a value array.
+
+    Property names are hashable --- a string or an ``(order, name)`` tuple ---
+    while arrays, lists, and tensors are not.
+    '''
+    try:
+        hash(values)
+    except TypeError:
+        return False
+    return True
+
+
 def smooth(geom, values, /, loglambda=0.0, method='implicit',
            fixboundary=True, sigma=1.0, kernel='gaussian', border='edge',
            rangesigma=1.0):
@@ -377,8 +393,15 @@ def smooth(geom, values, /, loglambda=0.0, method='implicit',
     if isinstance(geom, Grid):
         # A grid's cells are boxes, so its smoothing is a kernel along each
         # axis rather than a Laplacian over elements.
-        array = (geom.propinfo(values).value if isinstance(values, str)
-                 else values)
+        if border not in BORDERS:
+            raise ValueError(
+                f"unknown image border {border!r}; expected one of"
+                f" {sorted(BORDERS)}")
+        if kernel == 'bilateral' and not float(rangesigma) > 0.0:
+            raise ValueError(
+                f"the bilateral filter's range width must be positive; found"
+                f" {rangesigma!r}")
+        array = geom.propinfo(values).value if _named(values) else values
         if kernel == 'bilateral':
             out = _smooth_bilateral(asarray(array), tuple(geom.shape),
                                    sigma=sigma, rangesigma=rangesigma,
@@ -390,7 +413,7 @@ def smooth(geom, values, /, loglambda=0.0, method='implicit',
     if not isinstance(geom, SimplexGeometry):
         raise TypeError(
             f"expected a SimplexGeometry or a Grid; found {type(geom).__name__}")
-    if isinstance(values, str):
+    if _named(values):
         held = geom.propinfo(values)
         array = held.value
         # A smoothed field is still the same kind of thing: its type, its unit
@@ -549,6 +572,8 @@ def _smooth_bilateral(values, shape, /, sigma=1.0, rangesigma=1.0,
     '''
     from numpy import around, exp, ndindex, pad
     values = asarray(values, dtype='float64')
+    if not float(sigma) > 0.0:
+        return values.copy()
     rank = len(tuple(shape))
     if rank > values.ndim:
         raise ValueError(
@@ -565,7 +590,6 @@ def _smooth_bilateral(values, shape, /, sigma=1.0, rangesigma=1.0,
     total = zeros(values.shape)
     weight = zeros(values.shape)
     for offset in ndindex(*([2 * radius + 1] * rank)):
-        shift = tuple(o - radius for o in offset)
         index = [slice(None)] * values.ndim
         for (k, axis) in enumerate(range(values.ndim - rank, values.ndim)):
             index[axis] = slice(offset[k], offset[k] + values.shape[axis])
