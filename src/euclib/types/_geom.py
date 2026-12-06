@@ -91,17 +91,13 @@ def _corner_coordinates(grid, /):
     axes = [arange(size + 1) - 0.5 for size in grid.shape]
     mesh = meshgrid(*axes, indexing='ij')
     points = stack([part.reshape(-1) for part in mesh], axis=0)
-    if hasattr(grid.coords, 'units'):
-        # A quantity affine and a bare index matrix do not meet in pint's
-        # matrix product; the numbers are applied here and the units put back.
-        units = grid.coords.units
-        bare = asarray(imath.mag(grid.coords))
-        world = Affine(bare).apply(points)
-        return to_array(imath.mag(world), detach=True) * units
-    # A mesh is a combinatorial answer and its coordinates are NumPy even when
-    # the grid's affine is a tensor.
+    # The affine maps bare indices to world positions; a quantity affine gives
+    # the result the units it carries. A mesh is a combinatorial answer and its
+    # coordinates are NumPy even when the grid's affine is a tensor.
     world = grid.affine.apply(points)
-    return to_array(imath.mag(world), detach=True)
+    units = getattr(world, 'units', None)
+    bare = to_array(imath.mag(world), detach=True)
+    return bare * units if units is not None else bare
 
 
 def _tet_volume(coords, tet, /):

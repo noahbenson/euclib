@@ -17,6 +17,15 @@ Only affine transforms are implemented so far. An affine matrix has a final row
 of ``[0, ..., 0, 1]``, so the last homogeneous coordinate of every transformed
 position stays 1 --- which is what makes the transform affine rather than merely
 linear, and what makes it map straight lines to straight lines.
+
+A transform stores its matrix as bare magnitudes. A translation may carry units
+--- `affine_translation` keeps the units of a quantity offset --- and `apply`
+converts it into the units of the positions it moves, so a position in metres
+moved by a centimetre offset comes back in metres. A bare translation is read in
+the positions' own units. A transform whose *linear part* carries units, as a
+grid's index-to-world affine does, applies only to bare index positions:
+applying it to unit-carrying positions would make the product an area rather
+than a position, and is refused.
 '''
 
 # Dependencies ###############################################################
@@ -34,14 +43,66 @@ from ..abc._core import normalize_backend
 # Helpers ####################################################################
 
 def to_numpy(x, /):
-    '''Returns a NumPy view of an array or tensor, detaching gradients.
+    '''Returns a NumPy view of an array, tensor, or quantity, detaching.
 
     Transform matrices are small and are validated rather than optimized
-    through, so the linear algebra is done with NumPy throughout.
+    through, so the linear algebra is done with NumPy throughout. A quantity's
+    units are read as its magnitudes rather than through ``asarray``, which
+    would emit a `UnitStrippedWarning`.
     '''
+    if hasattr(x, 'units'):
+        x = im.mag(x)
     if type(x).__module__.split('.')[0] == 'torch':
         return asarray(x.detach().cpu())
     return asarray(x)
+
+
+def _units_of(x, /):
+    '''The units an array or quantity carries, or ``None``.'''
+    return getattr(x, 'units', None)
+
+
+def _attach(value, units, /):
+    '''Gives a bare magnitude units, in the registry the units belong to.
+
+    An array multiplies a unit directly. A tensor does not multiply an
+    ``immlib`` unit, so it is wrapped through the unit's own registry instead;
+    doing that keeps a caller's registry rather than moving the value into
+    this module's.
+    '''
+    if units is None:
+        return value
+    try:
+        return value * units
+    except TypeError:
+        return units._REGISTRY.Quantity(value, units)
+
+
+def _in_units(value, from_units, to_units, /):
+    '''Converts bare magnitudes from one unit to another.
+
+    Units from different registries share only their names, so a direct
+    conversion is attempted first and a name-based factor is used if the two
+    registries cannot meet.
+    '''
+    if from_units is None or to_units is None:
+        return value
+    if str(from_units) == str(to_units):
+        return value
+    try:
+        converted = _attach(value, from_units).to(to_units)
+    except Exception:
+        factor = to_units._REGISTRY.Quantity(1.0, str(from_units)).to(to_units)
+        return value * factor.magnitude
+    return im.mag(converted)
+
+
+def _replaced_translation(matrix, translation, /):
+    '''A transform matrix with its translation column replaced.'''
+    res = matrix.clone() if type(matrix).__module__.split('.')[0] == 'torch' \
+        else asarray(matrix).copy()
+    res[:-1, -1] = translation
+    return res
 
 
 def check_transform_matrix(matrix, backend, /):
@@ -155,6 +216,10 @@ class Transform(planobject, metaclass=plantypeABC):
     backend : str or None, optional
         The numeric backend for the matrix. The default, ``None``, leaves the
         matrix in whatever backend it already uses.
+    translation_units : unit or None, optional
+        The units the matrix's translation magnitudes are in, when they have
+        any. The default, ``None``, means the translation is bare and is read
+        in the units of the positions it moves.
 
     Notes
     -----
@@ -173,9 +238,10 @@ class Transform(planobject, metaclass=plantypeABC):
         The transform that undoes this one.
     '''
 
-    def __init__(self, matrix, backend=None):
+    def __init__(self, matrix, backend=None, translation_units=None):
         self.matrix = matrix
         self.backend = backend
+        self.translation_units = translation_units
 
     @calc('backend', lazy=False)
     def proc_backend(backend):
@@ -187,6 +253,11 @@ class Transform(planobject, metaclass=plantypeABC):
             ``'numpy'``, ``'torch'``, or ``None``.
         '''
         return normalize_backend(backend)
+
+    @calc('translation_units', lazy=False)
+    def proc_translation_units(translation_units):
+        '''Passes the translation's units through, unchanged.'''
+        return translation_units
 
     @calc('matrix', lazy=False)
     def proc_matrix(matrix, backend):
@@ -249,7 +320,8 @@ class Transform(planobject, metaclass=plantypeABC):
         Transform
             The inverse transform, of the same type as this one.
         '''
-        return type(self)(self.inverse_matrix)
+        return type(self)(self.inverse_matrix,
+                          translation_units=self.translation_units)
 
     def compose(self, other, /):
         '''Returns the transform that applies ``other`` and then this one.
@@ -270,7 +342,20 @@ class Transform(planobject, metaclass=plantypeABC):
             raise ValueError(
                 f"cannot compose transforms of dimensions {self.dim} and"
                 f" {other.dim}")
-        return type(self)(self.matrix @ other.matrix)
+        units = (self.translation_units if self.translation_units is not None
+                 else other.translation_units)
+        matrix = other.matrix
+        if (self.translation_units is not None
+                and other.translation_units is not None
+                and str(self.translation_units)
+                != str(other.translation_units)):
+            # `other` is applied first, so its bare translation must share the
+            # units of the composed one before the matrices meet.
+            moved = _in_units(im.mag(other.translation),
+                              other.translation_units, units)
+            matrix = _replaced_translation(
+                other.matrix, _match_backend(other.matrix, moved))
+        return type(self)(self.matrix @ matrix, translation_units=units)
 
     def __matmul__(self, other):
         return self.compose(other)
@@ -319,7 +404,8 @@ class Affine(Transform):
     linear : array-like
         The ``(D, D)`` linear part of the matrix.
     translation : array-like
-        The length-``D`` translation.
+        The length-``D`` translation, carrying units when the transform records
+        any.
     '''
 
     @calc('matrix', lazy=False)
@@ -345,16 +431,19 @@ class Affine(Transform):
         return matrix[:-1, :-1]
 
     @calc('translation')
-    def proc_translation(matrix):
+    def proc_translation(matrix, translation_units):
         '''The translation part of the transform.
 
         Returns
         -------
         translation : array-like
             The length-``D`` final column of the matrix, without its last
-            entry.
+            entry, carrying units when the transform records any.
         '''
-        return matrix[:-1, -1]
+        values = matrix[:-1, -1]
+        if translation_units is None or _units_of(values) is not None:
+            return values
+        return values * translation_units
 
     def decompose(self, /):
         '''Splits the transform into translation, rotation, scale, and shear.
@@ -376,7 +465,8 @@ class Affine(Transform):
         Returns
         -------
         translation : array-like
-            The length-``D`` translation, in the transform's backend.
+            The length-``D`` translation, in the transform's backend and
+            carrying units when the transform records any.
         rotation : array-like
             The ``(D, D)`` orthogonal rotation. Its determinant is ``1`` for a
             rotation and ``-1`` for a reflection.
@@ -425,7 +515,9 @@ class Affine(Transform):
         upper = signs[:, None] * upper
         scale = asarray([upper[i, i] for i in range(dim)], dtype=linear.dtype)
         shear = upper / scale[:, None]
-        return (_match_backend(self.matrix, translation),
+        translation = _attach(_match_backend(self.matrix, translation),
+                              self.translation_units)
+        return (translation,
                 _match_backend(self.matrix, rotation),
                 _match_backend(self.matrix, scale),
                 _match_backend(self.matrix, shear))
@@ -441,7 +533,15 @@ class Affine(Transform):
         Returns
         -------
         array-like
-            The transformed positions.
+            The transformed positions, carrying the positions' units when they
+            have any.
+
+        Raises
+        ------
+        ValueError
+            If the linear part and the positions both carry units, so that the
+            product would not be a position, or if the positions' dimension
+            does not match the transform's.
         '''
         coords = coords if hasattr(coords, 'shape') else asarray(coords)
         if len(coords.shape) == 1:
@@ -452,13 +552,28 @@ class Affine(Transform):
             raise ValueError(
                 f"this transform acts on {self.dim}-dimensional positions, but"
                 f" was given {coords.shape[0]}-dimensional ones")
+        position_units = _units_of(coords)
+        linear_units = _units_of(self.linear)
+        if position_units is not None and linear_units is not None:
+            raise ValueError(
+                "this transform's linear part carries units and so do the"
+                " positions; the product would not be a position")
+        translation_units = _units_of(self.translation)
+        # The positions' units win, then the linear part's (a grid's
+        # index-to-world affine), then the translation's alone.
+        result_units = (position_units if position_units is not None
+                        else linear_units if linear_units is not None
+                        else translation_units)
         # Through immlib, so that a position given as a tensor stays one: the
         # matrix and the translation are this transform's own and are numpy, and
         # the promotion is what carries them to the positions' backend rather
-        # than the reverse. The result is handed back as an array, because that
-        # is what a transform of an array of positions is.
-        return im.mag(im.add(im.matmul(self.linear, coords),
-                             self.translation[:, None]))
+        # than the reverse. The arithmetic is done on magnitudes so that a
+        # caller's unit registry and immlib's own never have to meet.
+        moved = im.matmul(im.mag(self.linear), im.mag(coords))
+        shift = im.mag(self.translation)
+        if translation_units is not None and result_units is not None:
+            shift = _in_units(shift, translation_units, result_units)
+        return _attach(im.mag(im.add(moved, shift[:, None])), result_units)
 
     @calc('inverse_matrix')
     def proc_inverse_matrix(matrix):
@@ -496,21 +611,27 @@ def affine_translation(offset, /):
     Parameters
     ----------
     offset : array-like
-        A length-``D`` vector.
+        A length-``D`` vector, optionally carrying length units. The units are
+        kept in the transform and converted into the positions' units when it
+        is applied; a bare offset is read in the positions' units.
 
     Returns
     -------
     Affine
         The translation.
     '''
-    offset = asarray(offset)
+    units = _units_of(offset)
+    if units is not None:
+        offset = to_array(im.mag(offset), detach=True)
+    else:
+        offset = asarray(offset)
     if offset.ndim != 1:
         raise ValueError(
             f"offset must be a vector; found shape {offset.shape}")
     d = offset.shape[0]
     res = eye(d + 1)
     res[:d, d] = offset
-    return Affine(res)
+    return Affine(res, translation_units=units)
 
 
 def affine_scaling(scale, /):

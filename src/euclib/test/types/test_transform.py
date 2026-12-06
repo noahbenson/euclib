@@ -71,6 +71,43 @@ class TestAffine(TestCase):
         t = affine_translation([1., 2.])
         self.assertTrue(allclose(t.apply(array([0., 0.])), [[1.], [2.]]))
 
+    def test_a_quantity_translation_converts_into_the_positions_units(self):
+        # The position is in metres and the offset in centimetres; the answer
+        # must be in the position's unit, not the translation's.
+        import pint
+        ureg = pint.UnitRegistry()
+        coords = array([[0., 1.], [0., 0.]]) * ureg.meter
+        moved = affine_translation([0., 500.] * ureg.centimeter).apply(coords)
+        self.assertEqual(str(moved.units), 'meter')
+        self.assertTrue(allclose(moved.magnitude, [[0., 1.], [5., 5.]]))
+
+    def test_a_bare_translation_is_read_in_the_positions_units(self):
+        import pint
+        ureg = pint.UnitRegistry()
+        coords = array([[0., 1.], [0., 0.]]) * ureg.meter
+        moved = affine_translation([0., 5.]).apply(coords)
+        self.assertEqual(str(moved.units), 'meter')
+        self.assertTrue(allclose(moved.magnitude, [[0., 1.], [5., 5.]]))
+
+    def test_a_unit_carrying_linear_part_refuses_unit_carrying_positions(self):
+        # A grid's index-to-world affine has a length-valued linear part; its
+        # product with a length-valued position would be an area.
+        import pint
+        ureg = pint.UnitRegistry()
+        coords = array([[0., 1.], [0., 0.]]) * ureg.meter
+        with self.assertRaises(ValueError):
+            Affine(eye(3) * ureg.meter).apply(coords)
+
+    def test_to_numpy_strips_units_without_a_warning(self):
+        import warnings
+        import pint
+        from euclib.types._transform import to_numpy
+        ureg = pint.UnitRegistry()
+        with warnings.catch_warnings():
+            warnings.simplefilter('error')
+            bare = to_numpy(array([1., 2.]) * ureg.meter)
+        self.assertTrue(allclose(bare, [1., 2.]))
+
     def test_inverse_undoes_the_transform(self):
         t = affine_translation([3., -2.]) @ affine_scaling([2., 4.])
         coords = array([[1., -1., 0.5], [2., 0.25, -3.]])
@@ -260,6 +297,15 @@ class TestTransformed(TestCase):
                                  [[0., 1., 2.], [5., 5., 5.]]))
         # The original is unchanged.
         self.assertTrue(allclose(self.cloud.coords, [[0., 1., 2.], [0., 0., 0.]]))
+
+    def test_transformed_keeps_the_geometry_s_units(self):
+        import pint
+        ureg = pint.UnitRegistry()
+        cloud = VertexSet(array([[0., 1.], [0., 0.]]) * ureg.meter,
+                          VertexTopology([[0, 1]]))
+        moved = cloud.transformed(affine_translation([0., 5.] * ureg.meter))
+        self.assertEqual(str(moved.coords.units), 'meter')
+        self.assertTrue(allclose(moved.coords.magnitude, [[0., 1.], [5., 5.]]))
 
     def test_transformed_carries_properties_over(self):
         cloud = self.cloud.withprop('a', array([1., 2., 3.]))
