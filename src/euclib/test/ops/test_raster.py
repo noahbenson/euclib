@@ -211,7 +211,7 @@ class TestRasterizeInputs(TestCase):
                     rasterize(_square(), pitch=pitch)
 
     def test_a_bad_resolution_is_refused(self):
-        for resolution in ((0, 2), (-1, 2), (2, 2, 2)):
+        for resolution in ((0, 2), (-1, 2), (2.5, 2), (2, 2, 2)):
             with self.subTest(resolution=resolution):
                 with self.assertRaises(ValueError):
                     rasterize(_square(), pitch=1.0, resolution=resolution)

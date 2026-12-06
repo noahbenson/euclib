@@ -94,6 +94,9 @@ def _resolution(value, dim, /):
             f"a raster's resolution must be one count or {dim} counts; found"
             f" {bare.size}")
     counts = bare.astype(int64)
+    if not (counts == bare).all():
+        raise ValueError(
+            f"a raster's resolution must be whole numbers; found {bare}")
     if not (counts >= 1).all():
         raise ValueError(
             f"a raster's resolution must be positive; found {bare}")
