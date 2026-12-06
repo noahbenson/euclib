@@ -43,8 +43,6 @@ gets it.
 
 from __future__ import annotations
 
-from itertools import combinations
-
 from numpy import (
     abs as npabs, arange, asarray, cross, errstate, eye, float64, isfinite,
     sqrt, stack, zeros)
