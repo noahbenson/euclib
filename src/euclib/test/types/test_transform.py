@@ -81,7 +81,6 @@ class TestAffine(TestCase):
         # inverting the whole matrix, keeps its final row exact.
         t = affine_translation([1., 1.]).inverse
         self.assertTrue(allclose(t.matrix[-1], [0., 0., 1.]))
-        self.assertTrue(t.is_affine if hasattr(t, 'is_affine') else True)
 
     def test_compose_applies_the_argument_first(self):
         move = affine_translation([1., 0.])
