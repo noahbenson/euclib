@@ -253,8 +253,9 @@ class TestTheOrientedBoundingBox(TestCase):
 
     def test_collinear_points_are_refused(self):
         points = array([[0.0, 1.0, 2.0], [0.0, 1.0, 2.0], [0.0, 1.0, 2.0]])
-        with self.assertRaises(ValueError):
+        with self.assertRaises(ValueError) as raised:
             oriented_bounding_box(points)
+        self.assertIn("oriented bounding box", str(raised.exception))
 
 
 class TestTheMinimumVolumeBoundingBox(TestCase):

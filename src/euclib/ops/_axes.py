@@ -150,15 +150,15 @@ def _principal(points, subject, /):
     # With no spread at all, every direction is as good as every other one.
     if _scalar(s[0]) <= tolerance * _absmax(bare):
         raise ValueError(
-            "the principal axes are not determined when every point is the"
+            f"{subject} is not determined when every point is the"
             " same point")
     # One spread determines one axis. In two dimensions the other axis is what
     # is left over, and it is determined; in three, the two that are left over
     # span a plane, and any pair in it would do.
     if dim == 3 and _scalar(s[1]) <= tolerance * _scalar(s[0]):
         raise ValueError(
-            "points on a line in three dimensions determine one principal axis,"
-            " but not the two orthogonal to it")
+            f"{subject} is not determined by points on a line in three"
+            " dimensions: they fix one axis but not the two orthogonal to it")
     return (u, centred)
 
 
@@ -518,13 +518,13 @@ def minimum_volume_bounding_box(points, /):
             f"a minimum-volume bounding box needs at least {least} points;"
             f" found {count}")
     bare = _bare(points)
-    (axes, _extents) = _minimum_box(bare, dim)
+    (axes, extents) = _minimum_box(bare, dim)
     projections = axes.T @ bare
     low = projections.min(axis=1)
     high = projections.max(axis=1)
     center = (axes * ((low + high) * 0.5)[None, :]).sum(axis=1)
     return (_with_units(center, points), axes,
-            _with_units(high - low, points))
+            _with_units(extents, points))
 
 
 # Exports ####################################################################
