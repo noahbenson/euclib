@@ -19,8 +19,8 @@ passing one.
 
 **A partition of unity has no derivative.** An element's basis sums to one, and
 so do the weights a position gets, so differentiating a *sum* of either is zero
-however the code is written --- and it came out zero when the path was entirely
-broken. It is a *nonsymmetric* combination that has to be differentiated.
+however the code is written. It is a *nonsymmetric* combination that has to be
+differentiated.
 
 **A piece is a comparison.** Which piece of a split element holds a position is
 decided by comparing the triangle's own weights, so two positions a hair apart
@@ -39,7 +39,7 @@ from __future__ import annotations
 
 from unittest import TestCase
 
-from numpy import allclose, append, arange, array, asarray, float64, linspace
+from numpy import append, arange, array, asarray
 from numpy import abs as nabs
 from numpy import zeros
 from numpy.linalg import norm
@@ -78,8 +78,8 @@ def against_difference(weights, scalar, pieces_of, analytic, /):
             plus[i, j] = STEP
             minus[i, j] = -STEP
             # `minus` carries its own sign, so both are *added*: subtracting it
-            # here makes the two evaluations the same point and the difference
-            # identically zero, which is how this first read as agreeing.
+            # here would make the two evaluations the same point and the
+            # difference identically zero.
             if not (pieces_of(weights + plus)[j] == base[j]
                     and pieces_of(weights + minus)[j] == base[j]):
                 continue
@@ -436,7 +436,7 @@ class TestTheInterpolation(TestCase):
                         edge[0] * other[1] - edge[1] * other[0]])
         normal = normal / norm(normal)
         off = centroid + 0.1 * normal[:, None]
-        got = asarray(carried.prop('v', at=off, interp=('polynomial', 1)))
+        got = mag(carried.prop('v', at=off, interp=('polynomial', 1)))
         self.assertTrue(asarray(got).ravel()[0] != asarray(got).ravel()[0],
                         "a position off the plane is outside the triangle and"
                         " has no answer")
