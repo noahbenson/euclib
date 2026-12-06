@@ -222,6 +222,32 @@ class TestMergeColinear(TestCase):
         spike = segpath(array([[0.0, 2.0, 1.0], [0.0, 0.0, 0.0]]))
         self.assertIs(merge_colinear(spike), spike)
 
+    def test_a_spike_whose_ends_meet_is_kept(self):
+        # The outer corners coincide, so the straight-forward shortcut must not
+        # be taken before the reversal test has seen the doubling back.
+        spike = segpath(array([[0.0, 1.0, 0.0], [0.0, 0.0, 0.0]]))
+        self.assertIs(merge_colinear(spike), spike)
+        self.assertAlmostEqual(float(np.sum(spike.measures)), 2.0, places=12)
+
+    def test_a_closed_chain_with_a_repeated_corner_is_not_broken(self):
+        # A loop whose first and third corners coincide has a zero-length
+        # segment. It must come back as written rather than as a one-vertex
+        # "loop" that cannot spell any segment.
+        corner = SegPath(array([[0.0, 1.0, 0.0], [0.0, 0.0, 0.0]]),
+                         SegTopology(array([[0, 1, 2], [1, 2, 0]]),
+                                     coord_count=3))
+        simple = merge_colinear(corner)
+        self.assertIs(simple, corner)
+        self.assertEqual(simple.topo.simplex_count[1], 3)
+
+    def test_a_two_vertex_cycle_keeps_both_segments(self):
+        # Two corners joined by one segment in each direction are a closed
+        # component of two vertices. Its closing pair is a real segment.
+        cycle = SegPath(array([[0.0, 1.0], [0.0, 0.0]]),
+                        SegTopology(array([[0, 1], [1, 0]]), coord_count=2))
+        self.assertIs(merge_colinear(cycle), cycle)
+        self.assertEqual(cycle.topo.simplex_count[1], 2)
+
     def test_a_tolerance_decides_how_straight_is_straight(self):
         almost = segpath(array([[0.0, 1.0, 2.0], [0.0, 0.001, 0.0]]))
         self.assertEqual(

@@ -132,6 +132,8 @@ def subdivide(mesh, /, *, iterations=1, max_edge=None):
         The subdivided mesh, with the units of ``mesh`` if it has any. Its
         coordinates are NumPy arrays. The input itself is returned when
         ``iterations`` is zero and its longest edge is already short enough.
+        Properties attached to the input are not carried: the result has its
+        coordinates and topology only, with no sampled or transferred values.
 
     Raises
     ------
@@ -252,14 +254,16 @@ def _chains(indices, count, /):
 def _collinear(points, previous, here, following, tolerance, /):
     '''Whether three corners lie on one line, in one direction.'''
     (a, b, c) = (points[:, previous], points[:, here], points[:, following])
+    # A reversal is not a straight continuation: the path doubles back, and
+    # removing the corner would erase the excursion rather than simplify it.
+    # The test comes first because a spike's outer corners coincide, and the
+    # coincident-forward shortcut below would otherwise call it straight.
+    if float(dot(b - a, c - b)) < 0.0:
+        return False
     forward = c - a
     length = float(sqrt(forward @ forward))
     if length <= tolerance:
         return True
-    # A reversal is not a straight continuation: the path doubles back, and
-    # removing the corner would erase the excursion rather than simplify it.
-    if float(dot(b - a, c - b)) < 0.0:
-        return False
     offset = b - a
     along = float(offset @ forward) / (length * length)
     closest = a + along * forward
@@ -280,7 +284,10 @@ def _simplify_order(points, order, closed, tolerance, /):
     if not closed:
         kept.append(extended[-1])
     # A closed loop is rebuilt from its kept vertices plus the closing
-    # segment, so the start is not repeated here.
+    # segment, so the start is not repeated here. Fewer than three kept
+    # vertices would not spell a loop; a degenerate one is left as written.
+    if closed and len(kept) < 3:
+        return list(order)
     return kept
 
 
@@ -311,6 +318,8 @@ def merge_colinear(path, /, *, tolerance=None):
     SegPath
         The simplified path, with the units of ``path`` if it has any. A path
         with nothing to merge, or with no segments, is returned itself.
+        Properties attached to the input are not carried: the result has its
+        coordinates and topology only.
 
     Raises
     ------
@@ -361,7 +370,7 @@ def merge_colinear(path, /, *, tolerance=None):
 def _segments_of(order, closed, /):
     '''The segments that join consecutive vertices of an ordered chain.'''
     pairs = [(order[k], order[k + 1]) for k in range(len(order) - 1)]
-    if closed and len(order) > 2:
+    if closed and len(order) >= 2:
         pairs.append((order[-1], order[0]))
     return pairs
 
