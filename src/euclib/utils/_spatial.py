@@ -98,8 +98,8 @@ class SpatialTree:
     Attributes
     ----------
     dim : int
-        The number of dimensions the tree subdivides: 2 for a quadtree and 3
-        for an octree.
+        The number of dimensions the tree subdivides: 1, 2, or 3. A tree of two
+        dimensions is a quadtree and one of three an octree.
     '''
 
     def __init__(self, centers, radii, bounds=None, max_items=16, max_depth=8):
@@ -114,6 +114,10 @@ class SpatialTree:
                 f"radii must have one entry per item: {centers.shape[1]}, not"
                 f" {radii.shape}")
         (self.dim, count) = centers.shape
+        if self.dim < 1 or self.dim > 3:
+            raise ValueError(
+                f"a tree subdivides 1, 2, or 3 dimensions; this one has"
+                f" {self.dim}")
         self.centers = centers
         self.radii = radii
         if bounds is None:
@@ -359,14 +363,26 @@ class SpatialTree:
         query = asarray(query)
         if query.ndim == 1:
             query = query.reshape(-1, 1)
+        if query.shape[0] != self.dim:
+            raise ValueError(
+                f"this tree subdivides {self.dim}-dimensional space, but the"
+                f" query has dimension {query.shape[0]}")
+        k = int(k)
+        if k < 1:
+            raise ValueError("k must be at least 1")
+        if query.shape[1] == 0:
+            # No positions to answer, but the answer keeps its shape: one row
+            # per item that could be returned, and no columns.
+            rows = min(k, self.centers.shape[1])
+            return (zeros((rows, 0), dtype=intp), zeros((rows, 0)))
         if c_spatial is not None:
             return c_spatial.nearest(
                 *(self._flattened()), ascontiguousarray(query, dtype='float64'),
-                int(k))
+                k)
         indices = []
         distances = []
         for q in range(query.shape[1]):
-            (idx, dist) = self._nearest_one(query[:, q], int(k))
+            (idx, dist) = self._nearest_one(query[:, q], k)
             indices.append(idx)
             distances.append(dist)
         return (stack(indices, axis=1), stack(distances, axis=1))

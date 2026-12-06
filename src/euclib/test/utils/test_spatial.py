@@ -22,7 +22,7 @@ from numpy import (
 from euclib.utils import (
     SpatialTree, bounds_of, simplex_boxes,
     split_cells)
-from euclib.utils import closest_simplex
+from euclib.utils import _spatial, closest_simplex
 
 
 # Fixtures ###################################################################
@@ -106,6 +106,46 @@ class TestSpatialTree(TestCase):
         tree = SpatialTree(zeros((2, 4)), zeros(4))
         with self.assertRaises(ValueError):
             tree.candidates(zeros((3, 2)), 0.1)
+
+    def test_a_tree_subdivides_one_to_three_dimensions(self):
+        # The compiled queries support one, two, or three dimensions, so the
+        # tree refuses a fourth up front rather than answering it on only one
+        # backend.
+        self.assertEqual(SpatialTree(zeros((1, 4)), zeros(4)).dim, 1)
+        with self.assertRaises(ValueError):
+            SpatialTree(zeros((4, 4)), zeros(4))
+
+    def test_nearest_checks_its_arguments_on_both_backends(self):
+        tree = SpatialTree(zeros((2, 4)), zeros(4))
+        compiled = _spatial.c_spatial
+        try:
+            for native in (False, True):
+                if native:
+                    _spatial.c_spatial = None
+                with self.subTest(backend=('native' if native else 'compiled')):
+                    with self.assertRaises(ValueError):
+                        tree.nearest(zeros((3, 2)))
+                    for k in (0, -1):
+                        with self.assertRaises(ValueError):
+                            tree.nearest(zeros((2, 1)), k=k)
+        finally:
+            _spatial.c_spatial = compiled
+
+    def test_nearest_answers_an_empty_query_on_both_backends(self):
+        # No positions to answer, but the answer keeps its shape: one row per
+        # item that could be returned, and no columns.
+        tree = SpatialTree(zeros((2, 4)), zeros(4))
+        compiled = _spatial.c_spatial
+        try:
+            for native in (False, True):
+                if native:
+                    _spatial.c_spatial = None
+                with self.subTest(backend=('native' if native else 'compiled')):
+                    (index, distance) = tree.nearest(zeros((2, 0)), k=6)
+                    self.assertEqual(index.shape, (4, 0))
+                    self.assertEqual(distance.shape, (4, 0))
+        finally:
+            _spatial.c_spatial = compiled
 
     def test_an_empty_tree_answers_nothing(self):
         tree = SpatialTree(zeros((2, 0)), zeros(0))
