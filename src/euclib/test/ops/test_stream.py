@@ -279,6 +279,19 @@ class TestTheStreamlineInputs(TestCase):
             streamlines(_constant(), 'v', start=array([0.0, 0.0]),
                         tolerance=-1.0)
 
+    def test_a_seed_outside_a_tiny_grid_is_refused(self):
+        # The default tolerance is a fraction of a cell, not an absolute one:
+        # with cells of 1e-12 a seed at 1e-9 is a thousand cells out, however
+        # small it looks next to the unit tolerance a floor of one would use.
+        with self.assertRaises(ValueError):
+            streamlines(_constant(spacing=1e-12), 'v',
+                        start=array([1e-9, 0.0]), max_steps=1)
+
+    def test_a_tiny_grid_still_accepts_its_own_centre(self):
+        flow = _constant(spacing=1e-12)
+        path = streamlines(flow, 'v', start=array([1e-12, 0.0]), max_steps=1)
+        self.assertEqual(int(path.topo.simplex_count[1]), 1)
+
     def test_a_bad_order_is_refused(self):
         for order in (0, 1, 3, 5):
             with self.subTest(order=order):

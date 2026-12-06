@@ -277,8 +277,12 @@ def streamlines(grid, vector, /, *, start=None, step=None, order=4,
     _checked(grid, vector)
     units = _units_of(grid)
     if tolerance is None:
+        # The tolerance becomes an index-space slack by dividing by the
+        # shortest cell, so the default scales with that cell rather than with
+        # an absolute length. A floor of one would let a tiny grid accept a
+        # seed many cells outside it.
         extent = to_array(imath.mag(grid.spacing), detach=True)
-        tolerance = DEFAULT_TOLERANCE * max(float(asarray(extent).max()), 1.0)
+        tolerance = DEFAULT_TOLERANCE * float(asarray(extent).min())
     else:
         tolerance = _length(tolerance, units)
     if not tolerance >= 0.0:
