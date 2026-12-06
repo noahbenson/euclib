@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 ###############################################################################
-# euclib/ops/_cross.py
+# euclib/ops/_transfer.py
 #
 # AI-ASSISTANCE NOTICE
 # This file was written with AI assistance and has not yet been carefully
@@ -116,6 +116,8 @@ def sample(source, target, property, /, **kw):
         The values, with the property's channel dimensions and one value per
         position of ``target``.
     '''
+    if not isinstance(source, Geometry):
+        raise TypeError(f"expected a Geometry; found {type(source)}")
     if not isinstance(target, Geometry):
         raise TypeError(f"expected a Geometry; found {type(target)}")
     return source.prop(property, at=positions_of(target), **kw)

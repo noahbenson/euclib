@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 ###############################################################################
-# euclib/test/ops/test_cross.py
+# euclib/test/ops/test_transfer.py
 #
 # AI-ASSISTANCE NOTICE
 # This file was written with AI assistance and has not yet been carefully
@@ -118,15 +118,16 @@ class TestTransfer(TestCase):
         mesh = mesh.withprop('x', array([-1., 1., -1., 1.]))
         grid = Grid(eye(3), GridTopology((2, 2)))
         landed = transfer(mesh, grid, 'x')
-        # The cells are centerd at 0 and 1 along each axis, so cell (i, j)
-        # takes the mesh's x at (i, j), which is j's value: the grid's property
+        # The cells are centred at 0 and 1 along each axis, so cell (i, j)
+        # takes the mesh's x at (i, j), which is i's value: the grid's property
         # is indexed by cell, one index per axis.
         self.assertTrue(allclose(landed['x'], [[0., 0.], [1., 1.]]))
 
     def test_the_original_is_unchanged(self):
         mesh = _mesh()
-        transfer(mesh, _grid(), 'f')
-        self.assertNotIn('f', _grid().properties)
+        target = _grid()
+        transfer(mesh, target, 'f')
+        self.assertNotIn('f', target.properties)
         self.assertEqual(len(mesh.properties), 1)
 
     def test_a_position_off_the_source_has_no_answer(self):
@@ -181,6 +182,8 @@ class TestTransfer(TestCase):
                                  0.5 * npadd.outer(arange(3), arange(3))))
 
     def test_the_operations_check_their_arguments(self):
+        with self.assertRaises(TypeError):
+            sample('not-a-geometry', _grid(), 'f')
         with self.assertRaises(TypeError):
             sample(_mesh(), 'not-a-geometry', 'f')
         with self.assertRaises(KeyError):
