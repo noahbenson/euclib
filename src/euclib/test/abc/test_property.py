@@ -317,12 +317,11 @@ class TestProperty(TestCase):
     def test_metadata_comes_from_a_property_a_lazy_yields(self):
         '''A lazy yielding a property carries that property's metadata.
 
-        `pcollections.lazy` hands its arguments through as they were given: one
-        handed a lazy gives that lazy to its function rather than resolving it
-        first. `_inner_field` therefore has to resolve what it is handed. When
-        it did not, `isinstance(lazy, Property)` was false and every metadata
-        field quietly took its default --- a deferred qualitative property came
-        back continuous, which is the kind of wrong that does not raise.
+        `pcollections.lazy` hands its arguments through as they were given, so
+        a lazy handed another lazy gives that lazy to its function rather than
+        resolving it first. `_inner_field` resolves it when the helper runs, at
+        read time; `isinstance(lazy, Property)` is then true for the yielded
+        property, and its metadata is inherited.
         '''
         from pcollections import lazy
         from numpy import stack
@@ -336,10 +335,9 @@ class TestProperty(TestCase):
         derived = Property(zeros(4), (4,), gradient=zeros((2, 4)))
         self.assertEqual(tuple(Property._build(derived, (4,), None).gradient.shape),
                          (2, 4))
-        # A lazy in the constructor cannot inherit: several of a property's
-        # calcs are required, so resolving it there would read the value at
-        # construction. A geometry's properties are deferred whole and built
-        # from what the lazy yielded, which is where the inheritance happens.
+        # The constructor's lazy path resolves the value only when the field is
+        # read, so the yielded property's metadata is inherited without reading
+        # the value at construction.
         lower = array([[0., 1., 0.], [0., 0., 1.], [0., 0., 0.]])
         prism = PrismMesh(stack([lower, lower + array([[0.], [0.], [1.]])]),
                           PrismTopology([[0], [1], [2]]))

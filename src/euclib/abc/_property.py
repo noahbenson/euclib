@@ -272,11 +272,8 @@ def _deferred_property(prop, spatial_shape, /):
     lazy handed a lazy hands that lazy to its function rather than resolving it.
     `Property._build` wants the *value*, so the resolution belongs here: built
     from a property, the new one inherits its metadata; built from an array,
-    which is a value and nothing more, it takes the defaults.
-
-    Without this the metadata was silently dropped --- `isinstance(lazy,
-    Property)` is false, so every field took its default and a deferred
-    qualitative property came back continuous.
+    which is a value and nothing more, it takes the defaults. A `lazy` is not a
+    `Property`, so without this resolution it would take every default.
     '''
     return Property._build(prop(), spatial_shape)
 
@@ -288,14 +285,10 @@ def _inner_field(prop, name, fallback, /):
     yield a `Property`, which has the field, or an array, which does not --- an
     array is a value and nothing more --- and then the default stands.
 
-    What it is handed is left as it arrived, and is *not* resolved here, because
-    several of a property's calcs are required: a `lazy=False` calc is realized
-    when the plan is built, which resolves its inputs, so resolving here would
-    read the value at construction and defeat the deferral. The consequence is
-    that metadata cannot be inherited through a lazy that yields a property ---
-    it is not known without reading the value. Where that inheritance is wanted,
-    the property is deferred whole and built from what the lazy yielded, which
-    is what `_deferred_property` does for a geometry's properties.
+    The argument is resolved when this helper runs, at read time: a `lazy=False`
+    calc is realized when the plan is built, which resolves its inputs, so the
+    value is not read at construction. The returned field is therefore a value,
+    not a lazy. A `Property` passed directly is used as it stands.
 
     Module-level, because a `pcollections.lazy` closes over it and nothing of the
     property is in scope.
