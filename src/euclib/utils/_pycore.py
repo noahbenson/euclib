@@ -1163,7 +1163,7 @@ def triangle_box_polygon(corners, bounds, tolerance=0.0):
         for (value, above) in ((float(bounds[axis, 0]), True),
                                (float(bounds[axis, 1]), False)):
             if not poly:
-                return zeros((3, 0))
+                return zeros((dim, 0))
             out = []
             count = len(poly)
             for i in range(count):
@@ -1633,8 +1633,6 @@ def closest_prism(coords0, coords1, indices, tetrahedra, query,
     return (prism, x[:, :2].T, x[:, 2][None, :])
 
 
-# Spatial Subdivision ########################################################
-
 def prism_residual(corners0, corners1, prism, indices, x, wanted, /):
     '''The residual and Jacobian of one Newton step on a prism's interior.
 
@@ -1741,6 +1739,7 @@ def refine_prism(corners0, corners1, prism, indices, x, wanted, /):
 _PRISM_STEPS = 40
 
 
+# Spatial Subdivision ########################################################
 
 def bounds_of(coords, indices=None):
     '''Returns the bounding box of a set of points or of a set of simplices.

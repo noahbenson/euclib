@@ -21,7 +21,7 @@ import immlib.math as im
 
 from euclib.utils import (closest_simplex, face_weights,
                           tetrahedron_box_intersection, simplex_measures,
-                          unique_columns)
+                          triangle_box_polygon, unique_columns)
 from numpy.random import default_rng
 
 from euclib._init import checktorch
@@ -278,26 +278,35 @@ class TestFaceWeights(TestCase):
         return (weight, inside, d2)
 
 
+class TestTriangleBoxPolygon(TestCase):
+    '''Tests for the ``triangle_box_polygon`` kernel.'''
+
+    def test_a_triangle_outside_a_box_gives_an_empty_polygon_of_the_right_shape(self):
+        poly = triangle_box_polygon(
+            array([[0., 1., 2.], [0., 1., 2.]]),
+            array([[10., 11.], [10., 11.]]))
+        self.assertEqual(poly.shape, (2, 0))
+
+
 class TestTheTwoKernelsAgree(TestCase):
-    '''That the C kernel and the pure-Python one answer alike.
+    '''That the C kernel and the pure-Python one answer alike on flat input.
 
-    The C extension is documented as the accelerated counterpart of the Python
-    kernels, which are the definition of correct behavior and the thing it is
-    tested for parity against. On degenerate input they did not agree: given an
-    *exactly* flat tetrahedron --- two coincident corners, volume zero --- the
-    Python kernel returns no region and the C kernel returned eight tetrahedra.
+    The C extension is the accelerated counterpart of the Python kernels, which
+    are the definition of correct behaviour and the thing it is tested for
+    parity against. Given an *exactly* flat tetrahedron --- two coincident
+    corners, volume zero --- both kernels must report that it encloses no
+    region.
 
-    The pair below is not made up. It is one the two disagreed about on the left
-    hemisphere of the example subject, saved to disk and kept, because the
-    disagreement is not uniform across flat tetrahedra: another flat one, tried
-    first, had both kernels agreeing that it enclosed nothing. A mesh built from
-    real cortical surfaces is full of them --- the white and pial surfaces touch
-    --- and no synthetic mesh has one, which is why nothing caught it.
+    The pair below comes from the left hemisphere of the example subject, where
+    the white and pial surfaces touch and flat tetrahedra are common. The
+    coordinates carry the precision of the FreeSurfer surfaces they came from.
+    A mesh built from real cortical surfaces contains many such tetrahedra, and
+    no synthetic mesh has one.
     '''
 
     #: A tetrahedron whose first and last corners are the same point, and the
-    #: voxel the two kernels disagreed about. The coordinates carry the precision
-    #: of the FreeSurfer surfaces they came from.
+    #: voxel containing it. The coordinates carry the precision of the FreeSurfer
+    #: surfaces they came from.
     FLAT = array([[39.74984359741211, 43.49410629272461, 44.60102844238281,
                    39.74984359741211],
                   [68.12594223022461, 67.59426879882812, 71.98847961425781,
