@@ -25,7 +25,7 @@ look for the *nearest simplex* to a position rather than for a point:
   what makes it exact for a nearest-point search: the true nearest item is
   among the candidates whenever the radius is at least its distance, so a
   caller can search the candidates exactly and enlarge the radius until the
-  answer it finds is provably the nearest one. ``euclib.utils.candidates_for``
+  answer it finds is provably the nearest one. ``euclib.utils.closest_simplex``
   does that for a set of simplices.
 
 .. note:: The subdivision is one-piece-per-item: an item is stored in the
@@ -349,9 +349,12 @@ class SpatialTree:
         Returns
         -------
         index : numpy.ndarray
-            A ``(k, Q)`` matrix of item indices.
+            A ``(min(k, M), Q)`` matrix of item indices, where ``M`` is the
+            number of items: asking for more than there are returns all of
+            them.
         distance : numpy.ndarray
-            A ``(k, Q)`` matrix of the distances to those items' spheres.
+            A ``(min(k, M), Q)`` matrix of the distances to those items'
+            spheres.
         '''
         query = asarray(query)
         if query.ndim == 1:

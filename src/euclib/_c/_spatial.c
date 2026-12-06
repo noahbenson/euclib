@@ -453,9 +453,11 @@ k : int\n\
 Returns\n\
 -------\n\
 index : numpy.ndarray\n\
-    A ``(k, Q)`` matrix of item indices, nearest first.\n\
+    A ``(min(k, M), Q)`` matrix of item indices, nearest first, where ``M``\n\
+    is the number of items: asking for more than there are returns all of\n\
+    them.\n\
 distance : numpy.ndarray\n\
-    A ``(k, Q)`` matrix of the distances to those items' spheres.\n");
+    A ``(min(k, M), Q)`` matrix of the distances to those items' spheres.\n");
 
 static PyObject *
 core_nearest(PyObject *self, PyObject *args)
