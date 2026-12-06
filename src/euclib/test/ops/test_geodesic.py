@@ -155,6 +155,8 @@ class TestEdgesOfTheDefinition(TestCase):
             geodesic(_square(), array([True, False]))
         with self.assertRaises(ValueError):
             geodesic(_square(), array([99]))
+        with self.assertRaises(ValueError):
+            geodesic(_square(), array([1.9]))
 
 
 class TestAgainstAnIndependentSearch(TestCase):

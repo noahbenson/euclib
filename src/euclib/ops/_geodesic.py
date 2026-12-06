@@ -55,7 +55,8 @@ def _source_indices(geom, sources, /):
     Raises
     ------
     ValueError
-        If the mask has the wrong length, or a source names no coordinate.
+        If the mask has the wrong length, a source names no coordinate, or a
+        source index is not an integer.
     '''
     values = asarray(sources)
     if values.dtype.kind == 'b':
@@ -64,7 +65,16 @@ def _source_indices(geom, sources, /):
                 f"a source mask must have one entry per coordinate"
                 f" ({geom.coord_count}); found {values.shape}")
         return arange(geom.coord_count)[values.reshape(-1)]
-    indices = values.reshape(-1).astype(int)
+    flat = values.reshape(-1)
+    if flat.dtype.kind == 'f':
+        rounded = flat.astype(int)
+        if not (flat == rounded).all():
+            raise ValueError(
+                "a source index must be an integer; found a fractional value")
+        flat = rounded
+    elif flat.dtype.kind not in 'iu':
+        raise ValueError("a source index must be an integer")
+    indices = flat.astype(int)
     if indices.size and (indices.min() < 0 or indices.max() >= geom.coord_count):
         raise ValueError(
             f"a source index must name a coordinate, of which there are"
