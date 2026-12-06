@@ -1440,9 +1440,7 @@ class SimplexGeometry(Geometry):
             # A point cloud has no simplices to fit anything through, so it has
             # no interpolation data. Answering with none rather than failing: it
             # has no *edges* either, and asking for the second of the simplices
-            # its corners imply raises. Nothing reached this before because
-            # nothing read `interp_data` on a point cloud --- the order-0
-            # methods need no fit, and only a higher-order one asks.
+            # its corners imply raises.
             return ldict()
         count = coords.shape[1]
         edges = asarray(topo.simplices[1])
@@ -1469,11 +1467,9 @@ class SimplexGeometry(Geometry):
             # datum is then computed from them on every call rather than applied
             # as one cached product. It cannot be cached with its graph --- a
             # second `backward` through a cached graph fails unless every caller
-            # passes `retain_graph`, which this library cannot ask of one --- and
-            # rebuilding the whole operator per call was 2.2 seconds before it
-            # was batched and about 45 ms now. Building the datum from
-            # `triangle_blocks_many` and this, which is 11 ms and a sparse
-            # product, is what the tensor path does.
+            # passes `retain_graph`, which this library cannot ask of one.
+            # Building the datum from `triangle_blocks_many` and this, a batched
+            # sparse product, is what the tensor path does.
             entries['edge_mean'] = lazy(edge_mean, coords, indices)
         return ldict(entries)
 
