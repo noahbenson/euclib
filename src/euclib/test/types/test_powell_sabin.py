@@ -16,8 +16,8 @@ checkable rather than a matter of opinion:
   determine, and a quadratic is the whole of what a piecewise quadratic can;
 - it is *barycentric* --- the construction never names a coordinate --- so a
   triangle in a plane and a triangle standing in space are the same problem.
-  That is a claim worth a test of its own, because the Clough-Tocher element had
-  to be rebuilt to earn it.
+  That is a claim worth a test of its own: the construction is barycentric
+  precisely so that no coordinate can enter it.
 
 This file checks those, and the shape of the split, rather than the particular
 numbers that come out of the solve.
@@ -182,13 +182,20 @@ class TestTheSplit(TestCase):
     def test_the_pieces_tile_the_triangle(self):
         # Every position within the triangle lands in a piece with three
         # non-negative weights in it --- so the six pieces cover it, and the
-        # value the element gives is single-valued.
+        # value the element gives is single-valued. The piece's weights are the
+        # macro weights expressed at the piece's own corners, so they must name
+        # the same physical point.
         rng = np.random.default_rng(0)
         parts = random_weights(rng, 500)
         centre = _powell_sabin.centre_weights(np.array([1.3, 1.1, 1.5]))
         (pieces, inside) = _powell_sabin.sub_weights(parts[:2], centre)
         self.assertTrue((inside > -1e-12).all())
         self.assertTrue(((pieces >= 0) & (pieces < 6)).all())
+        split = _powell_sabin.split_places(centre)
+        macro = np.stack([np.stack([split[name] for name in piece])
+                          for piece in _powell_sabin.PIECES])
+        predicted = np.einsum('qa,qab->qb', inside, macro[pieces])
+        self.assertTrue(np.allclose(predicted, parts.T, atol=1e-12))
 
     def test_the_incenter_is_equidistant_from_the_three_edges(self):
         # What makes the centre the incenter, checked rather than assumed.
@@ -267,8 +274,8 @@ class TestTheElementOnATriangle(TestCase):
         Turning a triangle in space moves the field with it but changes none of
         the nine numbers, each being a value or a derivative along a direction
         the geometry defines. A construction that read gradient components in
-        coordinate directions would fail this the moment the triangle turned ---
-        which is exactly what happened to the Clough-Tocher element.
+        coordinate directions would fail this the moment the triangle turned,
+        since those directions move with it.
         '''
         turn = np.array([[0.36, -0.48, 0.8], [0.8, 0.6, 0.0],
                          [-0.48, 0.64, 0.6]])
