@@ -62,7 +62,10 @@ def _checked(grid, vector, /):
 
 def _bare_positions(value, units, dim, /):
     '''A ``(D, Q)`` matrix of positions as bare numbers, or one position.'''
-    if units is not None and hasattr(value, 'units'):
+    if hasattr(value, 'units'):
+        if units is None:
+            raise ValueError(
+                "a start position carries units but the grid does not")
         value = imath.mag(value, units)
     bare = to_array(imath.mag(value), detach=True)
     bare = asarray(bare, dtype=float64)
@@ -77,12 +80,15 @@ def _bare_positions(value, units, dim, /):
 
 def _length(value, units, /):
     '''A length as a bare number in the grid's units.'''
-    if units is not None and hasattr(value, 'units'):
+    if hasattr(value, 'units'):
+        if units is None:
+            raise ValueError(
+                "a length carries units but the grid does not")
         value = imath.mag(value, units)
     bare = to_array(imath.mag(value), detach=True)
     bare = asarray(bare, dtype=float64).reshape(-1)
     if bare.size != 1:
-        raise ValueError(f"a step length must be one number; found {bare.size}")
+        raise ValueError(f"a length must be one number; found {bare.size}")
     return float(bare[0])
 
 
@@ -107,9 +113,9 @@ def _inside(grid, positions, slack, /):
 def _field(grid, vector, position, /):
     '''The velocity at one position, as a bare ``(D,)`` vector, or ``None``.
 
-    ``None`` covers both a position where the property has no value --- a masked
-    cell, or one whose value is not finite --- and a position where the field
-    vanishes, which is where a streamline stops.
+    ``None`` covers a position where the property has no value --- a masked
+    cell, or one whose value is not finite. A vanishing field is still a
+    velocity here; ``_direction_of`` is what gives it no direction.
     '''
     value = grid.prop(vector, at=position)
     bare = to_array(imath.mag(value), detach=True)
@@ -120,7 +126,8 @@ def _field(grid, vector, position, /):
 
 
 def _direction_of(velocity, /):
-    '''A velocity as a unit direction, or ``None`` if it is too small.'''
+    '''A velocity as a unit direction, or ``None`` if its speed is not
+    positive.'''
     speed = float((velocity @ velocity) ** 0.5)
     if not isfinite(speed) or speed <= 0.0:
         return None
@@ -212,10 +219,13 @@ def streamlines(grid, vector, /, *, start=None, step=None, order=4,
     start : array-like or None, optional
         The seed positions, as a length-``D`` vector or a ``(D, Q)`` matrix.
         The default, ``None``, seeds one streamline at the center of the grid.
+        It may be a quantity with units, which are converted to the grid's
+        own; a quantity on a unitless grid is refused.
     step : float or None, optional
         The distance one integration step advances along the curve. The
         default, ``None``, is half the shortest cell of the grid. It may be a
-        quantity with units, which are converted to the grid's own.
+        quantity with units, which are converted to the grid's own; a quantity
+        on a unitless grid is refused.
     order : int, optional
         The order of the Runge--Kutta step: 2 for the midpoint rule, 4 for the
         classical fourth-order rule. The default is 4.
@@ -223,11 +233,13 @@ def streamlines(grid, vector, /, *, start=None, step=None, order=4,
         ``1`` to integrate along the field, ``-1`` against it. The default is
         1.
     max_steps : int, optional
-        The greatest number of steps one seed may take. The default is 2000.
+        The greatest number of steps one seed may take. It must be a
+        non-negative integer. The default is 2000.
     tolerance : float or None, optional
         How near the edge of the grid a position may be and still count as
         inside it. The default, ``None``, is a small fraction of the grid's
-        scale.
+        scale. It must not be negative; a quantity with units is converted to
+        the grid's own.
 
     Returns
     -------
@@ -243,8 +255,9 @@ def streamlines(grid, vector, /, *, start=None, step=None, order=4,
         If the grid has fewer than two dimensions, if ``vector`` is not a
         property whose channel shape is the grid's dimension, if ``start`` is
         not a position or a matrix of them, if a seed lies outside the grid, if
-        ``step`` is not positive, if ``order`` is not 2 or 4, or if
-        ``direction`` is not 1 or -1.
+        ``step`` is not positive, if ``order`` is not 2 or 4, if ``direction``
+        is not 1 or -1, if ``max_steps`` is not a non-negative integer, or if
+        ``tolerance`` is negative.
 
     Examples
     --------
@@ -267,16 +280,21 @@ def streamlines(grid, vector, /, *, start=None, step=None, order=4,
         extent = to_array(imath.mag(grid.spacing), detach=True)
         tolerance = DEFAULT_TOLERANCE * max(float(asarray(extent).max()), 1.0)
     else:
-        tolerance = float(tolerance)
+        tolerance = _length(tolerance, units)
+    if not tolerance >= 0.0:
+        raise ValueError(
+            f"a streamline's tolerance must not be negative; found"
+            f" {tolerance}")
     if order not in (2, 4):
         raise ValueError(f"a streamline's step order must be 2 or 4; found"
                          f" {order!r}")
     if direction not in (1, -1):
         raise ValueError(
             f"a streamline's direction must be 1 or -1; found {direction!r}")
-    if int(max_steps) < 0:
+    if int(max_steps) != max_steps or int(max_steps) < 0:
         raise ValueError(
-            f"a streamline's max_steps must not be negative; found {max_steps}")
+            f"a streamline's max_steps must be a non-negative integer; found"
+            f" {max_steps!r}")
     if step is None:
         spacing = to_array(imath.mag(grid.spacing), detach=True)
         step = 0.5 * float(asarray(spacing).min())

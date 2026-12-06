@@ -191,6 +191,20 @@ class TestTheStreamlineInputs(TestCase):
         self.assertAlmostEqual(float(imath.mag(np.sum(path.measures))), 0.5,
                                places=12)
 
+    def test_a_quantity_tolerance_is_converted(self):
+        import pint
+        ureg = pint.UnitRegistry()
+        flow = _grid()
+        values = zeros((2, 3, 3))
+        values[0] = 1.0
+        metric = Grid(asarray(imath.mag(flow.coords)) * ureg.meter,
+                      flow.topo)
+        metric = metric.withprop('v', values)
+        # A tolerance in another length unit must convert, not raise.
+        path = streamlines(metric, 'v', start=array([0.0, 0.0]), step=0.5,
+                           max_steps=1, tolerance=50.0 * ureg.cm)
+        self.assertEqual(int(path.topo.simplex_count[1]), 1)
+
     def test_a_tensor_field_becomes_an_array(self):
         try:
             import torch
@@ -239,6 +253,32 @@ class TestTheStreamlineInputs(TestCase):
                     streamlines(_constant(), 'v', start=array([0.0, 0.0]),
                                 step=step)
 
+    def test_a_unit_seed_on_a_unitless_grid_is_refused(self):
+        import pint
+        ureg = pint.UnitRegistry()
+        with self.assertRaises(ValueError):
+            streamlines(_constant(), 'v',
+                        start=array([0.0, 0.0]) * ureg.meter)
+
+    def test_a_unit_step_on_a_unitless_grid_is_refused(self):
+        import pint
+        ureg = pint.UnitRegistry()
+        with self.assertRaises(ValueError):
+            streamlines(_constant(), 'v', start=array([0.0, 0.0]),
+                        step=0.25 * ureg.meter)
+
+    def test_a_unit_tolerance_on_a_unitless_grid_is_refused(self):
+        import pint
+        ureg = pint.UnitRegistry()
+        with self.assertRaises(ValueError):
+            streamlines(_constant(), 'v', start=array([0.0, 0.0]),
+                        tolerance=0.1 * ureg.meter)
+
+    def test_a_negative_tolerance_is_refused(self):
+        with self.assertRaises(ValueError):
+            streamlines(_constant(), 'v', start=array([0.0, 0.0]),
+                        tolerance=-1.0)
+
     def test_a_bad_order_is_refused(self):
         for order in (0, 1, 3, 5):
             with self.subTest(order=order):
@@ -257,6 +297,11 @@ class TestTheStreamlineInputs(TestCase):
         with self.assertRaises(ValueError):
             streamlines(_constant(), 'v', start=array([0.0, 0.0]),
                         max_steps=-1)
+
+    def test_a_fractional_step_cap_is_refused(self):
+        with self.assertRaises(ValueError):
+            streamlines(_constant(), 'v', start=array([0.0, 0.0]),
+                        max_steps=2.5)
 
 
 # Exports ####################################################################
