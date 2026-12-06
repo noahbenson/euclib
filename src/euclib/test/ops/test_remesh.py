@@ -189,6 +189,19 @@ class TestSubdivide(TestCase):
                 with self.assertRaises(ValueError):
                     subdivide(_cube(), max_edge=max_edge)
 
+    def test_a_unit_maximum_edge_needs_a_mesh_with_units(self):
+        import pint
+        ureg = pint.UnitRegistry()
+        with self.assertRaises(ValueError):
+            subdivide(_cube(), max_edge=0.5 * ureg.meter)
+
+    def test_an_empty_mesh_still_checks_the_maximum_edge(self):
+        empty = TriMesh(np.zeros((3, 0)),
+                        TriTopology(np.zeros((3, 0), dtype=int),
+                                    coord_count=0))
+        with self.assertRaises(ValueError):
+            subdivide(empty, max_edge=0.0)
+
 
 class TestMergeColinear(TestCase):
     '''Removing the corners that lie on a straight run of a path.'''

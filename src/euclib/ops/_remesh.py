@@ -70,7 +70,7 @@ def _split_once(points, tris, /):
     # them: ab, bc, ca. Their keys are canonical, so an edge shared by two
     # triangles is one edge no matter which triangle reaches it first.
     edges = asarray([tris[[0, 1]], tris[[1, 2]], tris[[2, 0]]])
-    edges = edges.transpose(2, 1, 0)                # (M, 3, 2)
+    edges = edges.transpose(2, 0, 1)                # (M, 3, 2)
     keys = asarray(edges.reshape(-1, 2))
     keys.sort(axis=1)
     (unique_keys, first, inverse) = unique(keys, axis=0, return_index=True,
@@ -124,7 +124,7 @@ def subdivide(mesh, /, *, iterations=1, max_edge=None):
     max_edge : float or None, optional
         The longest edge the result may have. The default, ``None``, sets no
         limit. It may be a quantity with units, which are converted to the
-        mesh's own.
+        mesh's own; a quantity on a unitless mesh is refused.
 
     Returns
     -------
@@ -161,19 +161,25 @@ def subdivide(mesh, /, *, iterations=1, max_edge=None):
             f" found {iterations!r}")
     iterations = int(iterations)
     units = _units_of(mesh)
+    limit = None
+    if max_edge is not None:
+        if hasattr(max_edge, 'units'):
+            if units is None:
+                raise ValueError(
+                    "subdivision's maximum edge carries units but the mesh"
+                    " does not")
+            max_edge = imath.mag(max_edge, units)
+        limit = float(to_array(imath.mag(max_edge), detach=True))
+        if not limit > 0.0:
+            raise ValueError(
+                f"subdivision's maximum edge must be positive; found {limit}")
     if mesh.coord_count == 0 or mesh.topo.simplex_count[2] == 0:
         return mesh
     points = _vertices_of(mesh)
     tris = asarray(mesh.topo.indices)
     rounds = iterations
-    if max_edge is not None:
-        if units is not None and hasattr(max_edge, 'units'):
-            max_edge = imath.mag(max_edge, units)
+    if limit is not None:
         longest = _longest_edge(points, tris) / (2.0 ** iterations)
-        limit = float(to_array(imath.mag(max_edge), detach=True))
-        if not limit > 0.0:
-            raise ValueError(
-                f"subdivision's maximum edge must be positive; found {limit}")
         if longest > limit:
             rounds += int(ceil(log2(longest / limit)))
     if rounds == 0:
@@ -189,7 +195,6 @@ def subdivide(mesh, /, *, iterations=1, max_edge=None):
 def _longest_edge(points, tris, /):
     '''The longest edge of a triangle mesh.'''
     corners = points[:, tris]
-    first = corners[:, 0]
     longest = 0.0
     for (i, j) in ((0, 1), (1, 2), (2, 0)):
         difference = corners[:, i] - corners[:, j]
@@ -274,10 +279,8 @@ def _simplify_order(points, order, closed, tolerance, /):
             kept.append(extended[k])
     if not closed:
         kept.append(extended[-1])
-    else:
-        # The closing vertex is the same as the first; it is dropped from the
-        # list because the rebuilt loop closes itself.
-        kept = kept[:-1] if kept[-1] == kept[0] else kept
+    # A closed loop is rebuilt from its kept vertices plus the closing
+    # segment, so the start is not repeated here.
     return kept
 
 
@@ -327,7 +330,6 @@ def merge_colinear(path, /, *, tolerance=None):
     if path.coord_count == 0 or path.topo.simplex_count[1] == 0:
         return path
     points = _vertices_of(path)
-    span = float((points.max(axis=1) - points.min(axis=1)).max())
     tol = scaled_tolerance(points, tolerance)
     indices = asarray(path.topo.indices)
     chains = _chains(indices, path.coord_count)
