@@ -88,6 +88,18 @@ class TestRasterize(TestCase):
                           resolution=(8, 8))
         self.assertEqual(_filled(image), 64)
 
+    def test_a_corner_that_misses_by_less_than_the_tolerance_still_closes(self):
+        # `scaled_tolerance` is 4e-9 for this extent. The low corner sits at
+        # 0.9 bins and the repeated one at 1.5 bins, so their keys are
+        # adjacent rather than equal; the Euclidean distance, not the key,
+        # has to decide that they are the same position.
+        low = 3.9e-9
+        path = segpath(array([[low, low + 4.0, low + 4.0, low, low + 2.1e-9],
+                              [0.0, 0.0, 4.0, 4.0, 0.0]]))
+        image = rasterize(path, pitch=0.5, origin=array([0.0, 0.0]),
+                          resolution=(8, 8))
+        self.assertEqual(_filled(image), 64)
+
     def test_a_loop_inside_a_loop_is_a_hole(self):
         image = rasterize(_ring(), pitch=0.5, origin=array([0.0, 0.0]),
                           resolution=(8, 8))
@@ -148,6 +160,16 @@ class TestRasterize(TestCase):
         self.assertLessEqual(bounds[1, 0], 0.0)
         self.assertGreaterEqual(bounds[0, 1], 4.0)
         self.assertGreaterEqual(bounds[1, 1], 4.0)
+
+    def test_a_resolution_without_a_pitch_covers_the_path(self):
+        # The resolution fixes the cells and their size together, so the
+        # default origin is the path's own low corner and the cells span the
+        # path's extent. A two-cell margin here would cut the top of the path.
+        image = rasterize(_square(), resolution=(8, 8))
+        self.assertEqual(image.shape, (8, 8))
+        self.assertEqual(_filled(image), 64)
+        self.assertTrue(np.allclose(asarray(imath.mag(image.bbox)),
+                                    [[0.0, 4.0], [0.0, 4.0]]))
 
     def test_the_property_can_be_named(self):
         image = rasterize(_square(), pitch=1.0, origin=array([0.0, 0.0]),
@@ -223,6 +245,29 @@ class TestRasterizeInputs(TestCase):
     def test_a_negative_width_is_refused(self):
         with self.assertRaises(ValueError):
             rasterize(_square(), pitch=1.0, width=-1.0)
+
+    def test_a_unit_pitch_needs_a_path_with_units(self):
+        import pint
+        ureg = pint.UnitRegistry()
+        with self.assertRaisesRegex(ValueError, 'units'):
+            rasterize(_square(), pitch=0.5 * ureg.meter)
+
+    def test_a_unit_origin_needs_a_path_with_units(self):
+        import pint
+        ureg = pint.UnitRegistry()
+        with self.assertRaisesRegex(ValueError, 'units'):
+            rasterize(_square(), pitch=0.5,
+                      origin=array([0.0, 0.0]) * ureg.meter)
+
+    def test_an_outline_width_is_a_cell_count_and_not_a_length(self):
+        import pint
+        ureg = pint.UnitRegistry()
+        with self.assertRaisesRegex(ValueError, 'cells'):
+            rasterize(_square(), pitch=0.5, width=0.5 * ureg.meter)
+        with_units = segpath(asarray(_square().coords) * ureg.meter)
+        with self.assertRaisesRegex(ValueError, 'cells'):
+            rasterize(with_units, pitch=0.5 * ureg.meter,
+                      width=0.5 * ureg.meter)
 
 
 # Exports ####################################################################

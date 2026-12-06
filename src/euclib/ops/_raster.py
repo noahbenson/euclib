@@ -31,8 +31,8 @@ touches can ask for a wider outline.
 from __future__ import annotations
 
 from numpy import (
-    arange, asarray, ceil, clip, cumsum, eye, float64, int64, searchsorted,
-    zeros)
+    arange, asarray, ceil, clip, cumsum, eye, float64, floor, int64,
+    searchsorted, zeros)
 
 from immlib import math as imath, to_array
 
@@ -55,7 +55,10 @@ def _checked(path, /):
 
 def _pitch(value, units, dim, /):
     '''A cell size as a length-``dim`` vector of bare numbers.'''
-    if units is not None and hasattr(value, 'units'):
+    if hasattr(value, 'units'):
+        if units is None:
+            raise ValueError(
+                "a raster's pitch cannot have units when the path has none")
         value = imath.mag(value, units)
     bare = to_array(imath.mag(value), detach=True)
     bare = asarray(bare, dtype=float64).reshape(-1)
@@ -72,7 +75,10 @@ def _pitch(value, units, dim, /):
 
 def _origin(value, units, dim, /):
     '''A corner position as a length-``dim`` vector of bare numbers.'''
-    if units is not None and hasattr(value, 'units'):
+    if hasattr(value, 'units'):
+        if units is None:
+            raise ValueError(
+                "a raster's origin cannot have units when the path has none")
         value = imath.mag(value, units)
     bare = to_array(imath.mag(value), detach=True)
     bare = asarray(bare, dtype=float64).reshape(-1)
@@ -121,24 +127,38 @@ def _welded(points, tol, /):
     tol : float
         The distance below which two positions are the same position.
 
-    Returns
-    -------
-    unique : numpy.ndarray
-        A ``(2, U)`` matrix of the distinct positions.
-    inverse : numpy.ndarray
-        A length-``Q`` vector giving each position's column in ``unique``.
+    Notes
+    -----
+    The positions are bucketed by ``floor(x / tol)``, and a position is
+    compared with the members of its own bucket and the eight around it. A
+    bucket is ``tol`` wide, so anything within ``tol`` of the position is in
+    that neighbourhood; the Euclidean distance then decides.
     '''
     cell = tol if tol > 0.0 else 1.0
+    limit = tol * tol
     found = {}
     unique = []
     inverse = zeros(points.shape[1], dtype=int64)
     for i in range(points.shape[1]):
-        key = tuple(int(round(float(points[d, i]) / cell)) for d in range(2))
-        column = found.get(key)
+        here = points[:, i]
+        key = (int(floor(float(here[0]) / cell)),
+               int(floor(float(here[1]) / cell)))
+        column = None
+        for dx in (-1, 0, 1):
+            for dy in (-1, 0, 1):
+                for candidate in found.get((key[0] + dx, key[1] + dy), ()):
+                    apart = here - unique[candidate]
+                    if float(apart @ apart) <= limit:
+                        column = candidate
+                        break
+                if column is not None:
+                    break
+            if column is not None:
+                break
         if column is None:
             column = len(unique)
-            found[key] = column
-            unique.append(points[:, i])
+            found.setdefault(key, []).append(column)
+            unique.append(here)
         inverse[i] = column
     return (asarray(unique).T, inverse)
 
@@ -268,19 +288,24 @@ def rasterize(path, /, *, pitch=None, origin=None, resolution=None, fill=True,
         gives a rectangular cell. The default, ``None``, derives the pitch from
         the path's extent: one two-hundred-and-fifty-sixth of the longer side,
         or, when ``resolution`` is given, the extent divided by the resolution.
-        It may be a quantity with units.
+        It may be a quantity with units, but only when the path has units.
     origin : array-like or None, optional
         The global position of the corner of the first cell. The default,
-        ``None``, is the path's low corner, two cells further out along each
-        axis.
+        ``None``, is the path's low corner. When the pitch is given or derived
+        from the default two-hundred-and-fifty-sixth rule, the corner is two
+        cells further out along each axis; when ``resolution`` is given without
+        a pitch, it is the low corner itself, so the cells span the path's
+        extent exactly. It may be a quantity with units, but only when the path
+        has units.
     resolution : int, sequence of int, or None, optional
         The number of cells along each axis. The default, ``None``, is enough
         cells to cover the path from ``origin`` plus two.
     fill : bool, optional
         Whether to fill the interior of closed loops. The default is ``True``.
     width : float or None, optional
-        The width of the outline, in cells of the smaller pitch. The default,
-        ``None``, draws no outline.
+        The width of the outline, in cells of the smaller pitch. It is a count,
+        not a length, so it cannot have units. The default, ``None``, draws no
+        outline.
     name : hashable, optional
         The name of the property that holds the raster. The default is
         ``'raster'``.
@@ -299,8 +324,9 @@ def rasterize(path, /, *, pitch=None, origin=None, resolution=None, fill=True,
         If ``path`` is not a segment path.
     ValueError
         If the path is not two-dimensional or has no segments, if ``pitch``,
-        ``resolution``, or ``width`` is not positive, or if ``origin`` or
-        ``resolution`` does not have two components.
+        ``resolution``, or ``width`` is not positive, if ``origin`` or
+        ``resolution`` does not have two components, if ``pitch`` or ``origin``
+        has units but the path does not, or if ``width`` has units.
 
     Examples
     --------
@@ -324,6 +350,7 @@ def rasterize(path, /, *, pitch=None, origin=None, resolution=None, fill=True,
     extent = points.max(axis=1) - points.min(axis=1)
     if resolution is not None:
         resolution = _resolution(resolution, 2)
+    sized_by_resolution = pitch is None and resolution is not None
     if pitch is None:
         longest = float(extent.max())
         if not longest > 0.0:
@@ -331,10 +358,10 @@ def rasterize(path, /, *, pitch=None, origin=None, resolution=None, fill=True,
                 "a raster's pitch cannot be derived from a path with no"
                 " extent; give a pitch")
         if resolution is not None:
-            pitch = extent / (resolution + 2.0)
+            pitch = extent / resolution
             # A path that runs along one axis has no extent across it; the
             # other axis sets the size for both.
-            fallback = longest / float((resolution + 2).max())
+            fallback = longest / float(resolution.max())
             pitch = asarray([entry if entry > 0.0 else fallback
                              for entry in pitch], dtype=float64)
         else:
@@ -342,15 +369,23 @@ def rasterize(path, /, *, pitch=None, origin=None, resolution=None, fill=True,
     else:
         pitch = _pitch(pitch, units, 2)
     if origin is None:
-        origin = points.min(axis=1) - 2.0 * pitch
+        # A resolution fixes the number of cells and their size together, so
+        # the low corner is where the cells start; otherwise two cells of
+        # margin are added around the path.
+        if sized_by_resolution:
+            origin = points.min(axis=1)
+        else:
+            origin = points.min(axis=1) - 2.0 * pitch
     else:
         origin = _origin(origin, units, 2)
     if resolution is None:
         span = points.max(axis=1) - origin
         resolution = ceil(span / pitch).astype(int64) + 2
     if width is not None:
-        if units is not None and hasattr(width, 'units'):
-            width = imath.mag(width, units)
+        if hasattr(width, 'units'):
+            raise ValueError(
+                "a raster's outline width is a number of cells, so it cannot"
+                " have units")
         width = float(to_array(imath.mag(width), detach=True).reshape(-1)[0])
         if not width >= 0.0:
             raise ValueError(
