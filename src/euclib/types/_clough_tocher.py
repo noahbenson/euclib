@@ -49,7 +49,7 @@ import immlib.math as im
 from ._shared import neighbours_of, zeros_of as _zeros_of
 from immlib import to_array
 from numpy import (
-    argmin, array, arange, asarray, broadcast_to, concatenate, einsum,
+    array, arange, asarray, broadcast_to, concatenate, einsum,
     empty, eye, linalg, ones, pad, stack, where, zeros)
 
 import numpy as np
@@ -290,7 +290,7 @@ def _row_from(functional, k, /):
                              for n in range(10)]), k)
 
 
-def _sharing(triangle, /):
+def _sharing():
     """The controls two pieces hold in common, where they meet."""
     rows = []
     for vertex in range(3):
@@ -498,7 +498,7 @@ def basis(triangle=None, /):
     """
     if triangle is None:
         triangle = REFERENCE
-    held = _sharing(triangle) + _c1(triangle)
+    held = _sharing() + _c1(triangle)
     data = [row for (row, _) in element_rows(triangle)]
     rows = im.mag(im.stack(held + data))
     # The targets are constants --- a unit number at a time --- so they stay
@@ -522,8 +522,8 @@ def _bezier_controls(values, gradients, corners, /):
     """
     (ends, at) = (corners, gradients)
     # A property's channel dimensions lead and the corners follow the
-    # dimensions, so the corner is the *last* axis of the values and the first
-    # of the controls, which are indexed as ``control[..., spot]``.
+    # dimensions, so the corner is the *last* axis of the values; the control
+    # axis is also last, since the controls are ``control[..., spot]``.
     control = zeros(gradients.shape[:-2] + (len(POWERS),))
 
     def spot(power, /):
@@ -893,7 +893,7 @@ def _slope_column(corner, towards, /):
 def triangle_blocks(corners, /):
     """What one triangle says its three edges' derivatives are.
 
-    A ``(3, 3*(D+1))`` matrix: for each of its edges, the coefficients of the
+    A ``(3, 12)`` matrix: for each of its edges, the coefficients of the
     derivative across it at its midpoint, in terms of its corners' values and
     gradients --- a value and then one gradient per corner, in the order the
     element's own rows are built.
@@ -1336,12 +1336,12 @@ def _across_many(triangles, /):
             (x, y, z) = (normal[:, 0], normal[:, 1], normal[:, 2])
             candidate = stack([q * z - r * y, r * x - p * z, p * y - q * x],
                               axis=-1)
-        sign = ones(m)
-        undecided = ones(m, dtype=bool)
-        for d in range(dim):
-            here = undecided & (candidate[:, d] != 0.0)
-            sign[here] = np.sign(candidate[here, d])
-            undecided &= ~here
+        # The sign follows `_turned`'s rule: the first nonzero component
+        # decides, and that comparison is a selection, so it carries no
+        # derivative. The magnitude is the cross product computed above, and
+        # `_turned` detaches before comparing, so a tensor's sign is a plain
+        # array here just as it is for one triangle.
+        sign = _turned(im.mag(candidate))
         out[:, :, k] = candidate * sign[:, None]
     return out
 
@@ -1375,10 +1375,10 @@ def basis_many(triangles, /):
     inverse = [_inverses_many(corners[k]) for k in range(3)]
 
     # The conditions that are *held*: the pieces sharing their controls, and
-    # their gradients agreeing along the edges they share. `_sharing` never
-    # reads the triangle, so its eleven rows are the same row broadcast.
+    # their gradients agreeing along the edges they share. `_sharing` takes no
+    # triangle, so its eleven rows are the same row broadcast.
     rows = [broadcast_to(asarray(row)[None, :], (m, 30))
-            for row in _sharing(None)]
+            for row in _sharing()]
     for vertex in range(3):
         (k, other) = _holders(vertex)
         for s in [i / (_C1_SAMPLES - 1) for i in range(_C1_SAMPLES)]:
