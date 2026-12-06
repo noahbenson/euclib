@@ -27,14 +27,18 @@ exactly how it misled once.
 
 from __future__ import annotations
 
+import sys
+
 
 # Testing ####################################################################
 
-def run_tests(verbosity=2, **kwargs):
+def run_tests(module='euclib.test', verbosity=2, **kwargs):
     '''Runs every ``euclib`` unit test.
 
     Parameters
     ----------
+    module : str or module, optional
+        The module whose tests are run. The default is ``'euclib.test'``.
     verbosity : int, optional
         The verbosity passed to the test runner. The default is ``2``.
     **kwargs
@@ -46,8 +50,24 @@ def run_tests(verbosity=2, **kwargs):
         The result of the test run.
     '''
     from unittest import main
-    return main('euclib.test', verbosity=verbosity, exit=False, **kwargs)
+    return main(module, verbosity=verbosity, exit=False, **kwargs).result
+
+
+def main_status(result, /):
+    '''The process status a finished test run asks for.
+
+    Parameters
+    ----------
+    result : unittest.result.TestResult
+        The result of the test run.
+
+    Returns
+    -------
+    int
+        ``0`` when every test passed or was skipped, ``1`` otherwise.
+    '''
+    return 0 if result.wasSuccessful() else 1
 
 
 if __name__ == '__main__':
-    run_tests()
+    sys.exit(main_status(run_tests()))

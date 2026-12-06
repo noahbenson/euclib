@@ -26,7 +26,10 @@ a silent omission.
 from __future__ import annotations
 
 import ast
+import contextlib
+import io
 import pathlib
+import types
 
 from numpy import array, eye, stack, zeros
 import unittest
@@ -87,6 +90,43 @@ class TestTheTestSuite(TestCase):
             with self.subTest(case=name):
                 self.assertIn(name, names,
                               f"{name} is not collected by euclib.test")
+
+
+class TestTheExitStatus(TestCase):
+    '''That the entry point asks the process for a failing status.'''
+
+    def _child(self, name, /, *, passes):
+        '''A one-case module whose single test passes or fails.'''
+        module = types.ModuleType(name)
+
+        class Child(TestCase):
+            def test_the_outcome(self):
+                if passes:
+                    self.assertTrue(True)
+                else:
+                    self.fail('deliberate failure')
+
+        Child.__module__ = name
+        module.Child = Child
+        return module
+
+    def test_a_failing_suite_maps_to_one(self):
+        from euclib.test.__main__ import main_status, run_tests
+        with contextlib.redirect_stderr(io.StringIO()):
+            result = run_tests(module=self._child('euclib_failing_child',
+                                                  passes=False),
+                               verbosity=0, argv=['euclib.test'])
+        self.assertFalse(result.wasSuccessful())
+        self.assertEqual(main_status(result), 1)
+
+    def test_a_passing_suite_maps_to_zero(self):
+        from euclib.test.__main__ import main_status, run_tests
+        with contextlib.redirect_stderr(io.StringIO()):
+            result = run_tests(module=self._child('euclib_passing_child',
+                                                  passes=True),
+                               verbosity=0, argv=['euclib.test'])
+        self.assertTrue(result.wasSuccessful())
+        self.assertEqual(main_status(result), 0)
 
 
 class TestTheShapeOfACalc(TestCase):

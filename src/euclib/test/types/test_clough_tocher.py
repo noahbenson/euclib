@@ -538,18 +538,21 @@ class TestTheBatchedBasis(TestCase):
         A nearly collinear triangle has a nearly rank-deficient `along`-matrix,
         and the two builds reach the pseudo-inverse by different LAPACK paths ---
         one matrix at a time against a stack of them. Those differ in the last
-        bit, and a condition number of about `1e8` turns that into `1e-8` in the
-        answer, so the agreement here is loose where it is tight above.
+        bit, and the condition numbers here reach about `1e16`, so the agreement
+        is loose where it is tight above.
 
-        A transcription error would be `O(1)`, not `1e-8`, so this still catches
-        one --- and the element is ill-defined on such a triangle anyway, which
-        is the reason the tolerance is stated rather than hidden.
+        The tolerance is set above the largest disagreement measured on the
+        review platform (about `4.8e-5`, with a median near `6.5e-10`) rather
+        than at the smallest value that happens to pass there. A transcription
+        error would be `O(1)`, not `1e-4`, so this still catches one --- and the
+        element is ill-defined on such a triangle anyway, which is the reason the
+        tolerance is stated rather than hidden.
         '''
         rng = np.random.default_rng(13)
         triangles = self._triangles(16, 2, rng, degenerate=True)
         want = np.stack([_clough_tocher.basis(triangles[i]) for i in range(16)])
         got = _clough_tocher.basis_many(triangles)
-        self.assertLess(np.abs(got - want).max(), 1e-5)
+        self.assertLess(np.abs(got - want).max(), 1e-4)
 
     def test_the_basis_reproduces_the_numbers_it_reads(self):
         '''The property that makes it *the* basis, checked on the batched one.

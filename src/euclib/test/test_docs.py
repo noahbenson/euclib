@@ -336,10 +336,16 @@ class TestTheDocumentationLinks(TestCase):
         not in the contents still *renders* --- as a link to a hashed copy of
         the file under ``build/`` --- so nothing is obviously broken and the
         reader lands somewhere useless.
+
+        The API-reference pages are written by ``docs/generate_api.py`` during
+        the docs build, so a fresh checkout has links to them without the files;
+        those targets are allowed to be absent, as in the contents test above.
         '''
         import re
         root = self._root()
         listed = self._contents()
+        generated = {one for one in listed
+                     if one.startswith('api/') or one == 'api.md'}
         pattern = re.compile(r'!?\[[^\]]*\]\(([^)]+)\)')
         for page in sorted(self._pages()):
             text = re.sub(r'```.*?```', '', page.read_text(), flags=re.S)
@@ -348,10 +354,12 @@ class TestTheDocumentationLinks(TestCase):
                 if not path or '://' in path or not path.endswith('.md'):
                     continue
                 resolved = (page.parent / path).resolve()
+                rel = str(resolved.relative_to(root.resolve()))
                 with self.subTest(page=str(page.relative_to(root)),
                                   links_to=target):
+                    if not resolved.exists() and rel in generated:
+                        continue
                     self.assertTrue(resolved.exists(), f"{target} is not a file")
-                    rel = str(resolved.relative_to(root.resolve()))
                     self.assertIn(rel, listed,
                                   f"{target} is not in the table of contents, so"
                                   f" MyST will link a hashed copy of it under"
