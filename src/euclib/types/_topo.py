@@ -17,8 +17,9 @@ For a point cloud the local coordinate is just the index of the point. For a
 path, a triangle, and a tetrahedron, the weights are the first 1, 2, and 3
 barycentric coordinates respectively.
 
-Grid topologies are not simplex topologies and belong to the release that
-introduces grids; prisms likewise, with their elevation coordinate.
+Grid and prism topologies are not simplex topologies, but they are defined here
+alongside them: a grid's cells are boxes in an index space, and a prism's
+payload carries its elevation coordinate.
 '''
 
 # Dependencies ###############################################################
@@ -551,7 +552,7 @@ class GridTopology(Topology):
     Parameters
     ----------
     shape : sequence of int
-        The number of cells along each axis, from 2 to 3 axes.
+        The number of cells along each axis, from 1 to 3 axes.
     backend : str or None, optional
         The numeric backend for coordinate data.
     metadata : mapping or None, optional

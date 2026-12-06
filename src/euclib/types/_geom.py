@@ -18,8 +18,8 @@ the barycentric weights of the position within that simplex; positions outside
 the geometry are answered with the nearest position on it. ``to_global`` is the
 inverse, turning local coordinates back into positions in space. Both are
 implemented by delegating the searching to the kernels in ``euclib.utils``,
-which currently examine every simplex; the accelerations that avoid doing so
---- octrees, quadtrees, and their C counterparts --- arrive in a later release.
+which use the spatial index built for a geometry large enough to need one and
+otherwise examine every simplex.
 
 Each geometry also computes a measure of its own simplices --- a path's segment
 lengths, a mesh's surface areas, a tetrahedral mesh's volumes --- and exposes it
@@ -1675,7 +1675,7 @@ def grid(shape, affine=None, dtype=None, properties=None, metadata=None):
     Parameters
     ----------
     shape : sequence of int
-        The number of cells along each axis, from 2 to 3 axes.
+        The number of cells along each axis, from 1 to 3 axes.
     affine : array-like or None, optional
         The ``(D+1, D+1)`` matrix that maps index space to global coordinates.
         The default, ``None``, uses the identity, so that a cell's indices are
