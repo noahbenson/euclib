@@ -626,6 +626,34 @@ def _intersections(mesh, grid, /):
     return (pieces, voxels, asarray(pieces.length))
 
 
+def _unreached(shape, channels, emptyconst, grid, /):
+    '''The totals of a grid that no piece of the geometry reaches.
+
+    Parameters
+    ----------
+    shape : tuple of int
+        The grid's shape.
+    channels : tuple of int
+        The field's channel shape, which the result keeps.
+    emptyconst : float
+        What an empty cell contributes.
+    grid : Grid
+        The grid, read for the volume of a cell when ``emptyconst`` is not
+        zero.
+
+    Returns
+    -------
+    numpy.ndarray
+        The totals: zero everywhere unless ``emptyconst`` fills the cells.
+    '''
+    totals = zeros(channels + shape)
+    if emptyconst != 0:
+        matrix = asarray(grid.affine.matrix)
+        cell = abs(det(matrix[:len(shape), :len(shape)]))
+        totals += float(emptyconst) * cell
+    return totals
+
+
 def integrate(mesh, grid, values, /, emptyconst=0):
     '''Integrates a tetrahedral mesh's field over a grid's voxels.
 
@@ -641,6 +669,10 @@ def integrate(mesh, grid, values, /, emptyconst=0):
     a voxel is the total divided by the volume of the grid's cells; the average
     over the part of a voxel the mesh covers is the total divided by the volume
     the mesh occupies there, which is ``integrate(mesh, grid, 1)``.
+
+    A mesh that does not reach the grid has no piece in any voxel, so every
+    total is zero --- or ``emptyconst`` times the volume of a cell, since every
+    cell is empty. The field is not read in that case, only its channel shape.
 
     Parameters
     ----------
@@ -721,6 +753,12 @@ def integrate(mesh, grid, values, /, emptyconst=0):
                 f"cannot integrate {values!r}: it is a qualitative property,"
                 f" and a category has no meaning between the values it takes")
         (method, order) = prop.interp
+        if tets == 0:
+            # Nothing reaches the grid, so the field is never read from a
+            # piece; its channel shape comes from the mesh's property, and not
+            # from an empty piece set that carries no properties.
+            return _unreached(shape, tuple(prop.channel_shape), emptyconst,
+                              grid)
         if method == 'nearest':
             # A nearest field is piecewise constant, so no quadrature rule is
             # exact for it: the value jumps between the regions a vertex is
@@ -766,6 +804,8 @@ def integrate(mesh, grid, values, /, emptyconst=0):
         # A constant integrates to itself times the measure, which is what the
         # degree-1 rule gives it. There is no property to read, so it never
         # reaches the quadrature above.
+        if tets == 0:
+            return _unreached(shape, (), emptyconst, grid)
         per_piece = full((1, tets), float(values))
         channels = ()
     # A property with no channels is a vector and not a matrix, so a channel

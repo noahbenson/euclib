@@ -739,6 +739,28 @@ class TestIntegrate(TestCase):
         self.assertAlmostEqual(filled[2, 2, 2], 1.0)
         self.assertAlmostEqual(integrate(tet, grid, 1)[2, 2, 2], 0.0)
 
+    def test_a_mesh_that_misses_the_grid_integrates_to_zero(self):
+        # With no piece in any voxel, every total is zero. The field may be a
+        # constant, a property, a property with channels, or a nearest field;
+        # none of them is read, so none of them can fail for want of pieces.
+        far = _tet().transformed(affine_translation([10.0, 10.0, 10.0]))
+        grid = self._grid(4)
+        coords = asarray(far.coords)
+        x = far.withprop('x', coords[0])
+        v = far.withprop('v', array([coords[0], 2.0 * coords[0]]))
+        n = far.withprop('n', array([0.0, 3.0, 0.0, 0.0]), interp=0)
+        cases = (('constant', far, 1, (4, 4, 4)),
+                 ('linear', x, 'x', (4, 4, 4)),
+                 ('channels', v, 'v', (2, 4, 4, 4)),
+                 ('nearest', n, 'n', (4, 4, 4)))
+        for (name, mesh, values, shape) in cases:
+            with self.subTest(case=name):
+                got = integrate(mesh, grid, values)
+                self.assertEqual(got.shape, shape)
+                self.assertTrue(allclose(got, 0.0))
+        # Every cell is empty, so `emptyconst` fills all of them.
+        self.assertTrue(allclose(integrate(far, grid, 1, emptyconst=2.0), 2.0))
+
     def test_a_quadratic_field_integrates_exactly(self):
         # A quadratic is determined by a tetrahedron's values and gradients, so
         # the fit reproduces it and the integral is known in closed form: the
