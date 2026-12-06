@@ -34,6 +34,7 @@ from unittest import TestCase
 
 from euclib.ops import (
     boolean_difference, boolean_intersection, boolean_union)
+from euclib.ops._boolean import _conform, _welded
 from euclib.types import Affine, TriMesh, trimesh
 
 
@@ -438,6 +439,33 @@ class TestTheInputs(TestCase):
         self.assertAlmostEqual(_volume(union), abs(_volume(sphere)),
                                places=12)
 
+    def test_an_empty_mesh_returns_a_repaired_copy(self):
+        # The shortcut for an empty input must still answer with a result of
+        # the kind the cutting path makes: a fresh mesh, wound outward, with
+        # NumPy coordinates even when the input was a tensor.
+        import torch
+        inward = _cube(tris=_CUBE_TRIS[::-1])
+        tensor = TriMesh(torch.tensor(asarray(inward.coords)), inward.topo)
+        empty = trimesh(zeros((3, 0)), zeros((3, 0), dtype='int64'))
+        cases = (('union-first', boolean_union(empty, tensor)),
+                 ('union-second', boolean_union(tensor, empty)),
+                 ('difference', boolean_difference(tensor, empty)))
+        for (case, result) in cases:
+            with self.subTest(case=case):
+                self.assertIsNot(result, tensor)
+                self.assertIsInstance(result.coords, np.ndarray)
+                self.assertAlmostEqual(_volume(result), 1.0, places=12)
+
+    def test_an_empty_mesh_keeps_the_other_input_s_units(self):
+        import pint
+        ureg = pint.UnitRegistry()
+        cube = _cube()
+        with_units = TriMesh(asarray(cube.coords) * ureg.meter, cube.topo)
+        empty = trimesh(zeros((3, 0)), zeros((3, 0), dtype='int64'))
+        for result in (boolean_union(empty, with_units),
+                       boolean_intersection(empty, with_units)):
+            self.assertEqual(str(result.coords.units), 'meter')
+
     def test_the_inputs_are_not_modified(self):
         one = _cube()
         other = _cube((0.5, 0.0, 0.0), (1.5, 1.0, 1.0))
@@ -507,6 +535,30 @@ class TestTheGeometry(TestCase):
         self.assertTrue(_paired(_triangles(middle)))
         self.assertGreater(_volume(middle), 0.0)
         self.assertLess(_volume(middle), _volume(second) + 1e-12)
+
+
+class TestTheHelpers(TestCase):
+    '''The repairs the operations make on their way to a result.'''
+
+    def test_two_corners_are_welded_by_euclidean_distance(self):
+        # Each coordinate differs by 0.9 of the tolerance, so the Euclidean
+        # distance is about 1.56 tolerances: the positions are distinct. An
+        # L-infinity test would have welded them, and the two helpers that
+        # share this tolerance would then measure different things under it.
+        tol = 1e-3
+        apart = 0.9 * tol
+        points = array([[0.0, 0.0, 0.0], [apart, apart, apart]])
+        (unique, inverse, _origin) = _welded(points, tol)
+        self.assertEqual(unique.shape[0], 2)
+        self.assertEqual(list(inverse), [0, 1])
+
+    def test_a_surface_that_cannot_be_repaired_is_refused(self):
+        # One triangle has no neighbours, and no corner of it lies in the
+        # middle of an edge, so no split can pair its edges. The repair must
+        # not return it as though it were finished.
+        points = array([[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]])
+        with self.assertRaisesRegex(ValueError, 'could not repair'):
+            _conform(points, [(0, 1, 2)], 1e-9)
 
 
 # Exports ####################################################################

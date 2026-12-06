@@ -35,8 +35,7 @@ inside out is still a solid rather than a hole.
 from __future__ import annotations
 
 from numpy import (
-    abs as npabs, asarray, concatenate, cross, cumsum, empty, floor, sqrt,
-    zeros)
+    asarray, concatenate, cross, cumsum, empty, floor, sqrt, zeros)
 
 from ..types import TriMesh, TriTopology
 from ._common import (
@@ -396,7 +395,10 @@ def _welded(points, tol, /):
     points : numpy.ndarray
         A ``(Q, 3)`` matrix of positions.
     tol : float
-        The distance below which two positions are the same position.
+        The Euclidean distance below which two positions are the same
+        position. The metric is the one ``_conform`` uses to decide whether a
+        corner lies on an edge, so one tolerance means the same thing in both
+        places.
 
     Returns
     -------
@@ -423,7 +425,7 @@ def _welded(points, tol, /):
                     for candidate in grid.get((key[0] + dx, key[1] + dy,
                                                key[2] + dz), ()):
                         apart = unique[candidate] - point
-                        if float(npabs(apart).max()) <= tol:
+                        if sqrt(float(apart @ apart)) <= tol:
                             found = candidate
                             break
                     if found is not None:
@@ -476,6 +478,29 @@ def _simplified(points, tris, tol, /):
     return asarray(faces[:, keep], dtype=int)
 
 
+def _loose_edges(faces, /):
+    '''The edges that are not shared by exactly two triangles.
+
+    Parameters
+    ----------
+    faces : list of tuple of int
+        The triangles, as triples of indices.
+
+    Returns
+    -------
+    list of tuple of int
+        Each edge, as an ordered pair of indices, that is not shared by
+        exactly two of the triangles.
+    '''
+    uses = {}
+    for k in range(len(faces)):
+        (a, b, c) = faces[k]
+        for (u, v) in ((a, b), (b, c), (c, a)):
+            key = (u, v) if u < v else (v, u)
+            uses.setdefault(key, []).append(k)
+    return [key for (key, seen) in uses.items() if len(seen) != 2]
+
+
 def _conform(points, faces, tol, /):
     '''Splits triangles where another triangle's corner lies on an edge.
 
@@ -494,6 +519,10 @@ def _conform(points, faces, tol, /):
     in order, which keeps every piece a triangle and makes the long edge into
     the shorter edges the other side already has.
 
+    At most 32 passes are made. If edges are still unpaired after them --- or if
+    a pass finds no split to make --- the surface cannot be repaired by this
+    rule, and is refused rather than returned with a gap along its seam.
+
     Parameters
     ----------
     points : numpy.ndarray
@@ -511,13 +540,7 @@ def _conform(points, faces, tol, /):
     '''
     faces = list(faces)
     for _ in range(32):
-        uses = {}
-        for k in range(len(faces)):
-            (a, b, c) = faces[k]
-            for (u, v) in ((a, b), (b, c), (c, a)):
-                key = (u, v) if u < v else (v, u)
-                uses.setdefault(key, []).append(k)
-        loose = [key for (key, seen) in uses.items() if len(seen) != 2]
+        loose = _loose_edges(faces)
         if not loose:
             break
         # The middle of a seam is the end of another seam, so these are the
@@ -567,6 +590,12 @@ def _conform(points, faces, tol, /):
             else:
                 stack.extend(pieces)
         faces = fresh
+    loose = _loose_edges(faces)
+    if loose:
+        raise ValueError(
+            "a boolean operation could not repair the surface it cut:"
+            f" {len(loose)} edges are still not shared by exactly two"
+            " triangles")
     return faces
 
 
@@ -610,10 +639,33 @@ def _assemble(polygons, tol, /):
     return (unique.T, asarray(faces, dtype=int).T)
 
 
-def _empty_like(mesh, /):
-    '''An empty mesh with a mesh's units.'''
+def _mesh_of(points, tris, units, /):
+    '''A triangle mesh of bare positions and triangles, carrying units.
+
+    Parameters
+    ----------
+    points : numpy.ndarray
+        A ``(3, Q)`` matrix of positions.
+    tris : numpy.ndarray
+        A ``(3, M)`` matrix of triangles indexing the positions.
+    units : pint.Unit or None
+        The units the coordinates carry, if any.
+
+    Returns
+    -------
+    TriMesh
+        The mesh, with NumPy coordinates whatever the inputs' backends were.
+    '''
+    coords = asarray(points)
+    if units is not None:
+        coords = coords * units
+    return TriMesh(coords, TriTopology(asarray(tris, dtype=int),
+                                       coord_count=coords.shape[1]))
+
+
+def _empty_mesh(units, /):
+    '''An empty triangle mesh carrying units, if there are any.'''
     coords = zeros((3, 0))
-    units = _units_of(mesh)
     if units is not None:
         coords = coords * units
     return TriMesh(coords, TriTopology(zeros((3, 0), dtype=int),
@@ -650,21 +702,25 @@ def _boolean(first, second, kind, tolerance, /):
     b_tris = _oriented(b_points, b_faces, 'second')
     a_empty = a_tris.shape[1] == 0
     b_empty = b_tris.shape[1] == 0
+    units = _units_of(first, second)
     # An empty mesh has no surface to cut against, and the general machinery
-    # below would treat it as a solid that contains everything.
+    # below would treat it as a solid that contains everything. An answer that
+    # is just the other mesh is still built afresh from its repaired triangles
+    # and bare coordinates, so that the shortcut and the cutting path agree on
+    # what a result is.
     if kind == 'union':
         if a_empty:
-            return second
+            return _mesh_of(b_points, b_tris, units)
         if b_empty:
-            return first
+            return _mesh_of(a_points, a_tris, units)
     if kind == 'intersection':
         if a_empty or b_empty:
-            return _empty_like(first)
+            return _empty_mesh(units)
     if kind == 'difference':
         if a_empty:
-            return _empty_like(first)
+            return _empty_mesh(units)
         if b_empty:
-            return first
+            return _mesh_of(a_points, a_tris, units)
     a_tree = _Node(_polygons(a_points, a_tris), tol)
     b_tree = _Node(_polygons(b_points, b_tris), tol)
     if kind == 'union':
@@ -692,7 +748,6 @@ def _boolean(first, second, kind, tolerance, /):
         a_tree.build(b_tree.all_polygons())
         a_tree.invert()
     (coords, tris) = _assemble(a_tree.all_polygons(), tol)
-    units = _units_of(first, second)
     if units is not None:
         coords = coords * units
     return TriMesh(coords, TriTopology(tris, coord_count=coords.shape[1]))

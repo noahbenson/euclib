@@ -50,7 +50,7 @@ from numpy import (
 from immlib import math as imath, to_array
 
 from ..types import SegPath, SegTopology, TriMesh, TriTopology
-from ._boolean import _empty_like, _welded, boolean_intersection
+from ._boolean import _empty_mesh, _welded, boolean_intersection
 from ._common import scaled_tolerance
 from ._common import units_of as _units_of, vertices_of as _vertices_of
 
@@ -228,7 +228,7 @@ def clip(mesh, origin, normal, /, *, tolerance=None):
     _checked(mesh)
     units = _units_of(mesh)
     if mesh.coord_count == 0:
-        return _empty_like(mesh)
+        return _empty_mesh(units)
     points = _vertices_of(mesh)
     tol = scaled_tolerance(points, tolerance)
     origin = _position(origin, units)
@@ -236,7 +236,7 @@ def clip(mesh, origin, normal, /, *, tolerance=None):
     depth = normal @ (points - origin[:, None])
     # The whole mesh on one side: there is nothing to cut, and no cap to make.
     if float(depth.max()) <= tol:
-        return _empty_like(mesh)
+        return _empty_mesh(units)
     if float(depth.min()) >= -tol:
         return mesh
     box = _half_space_box(points, origin, normal, tol)
