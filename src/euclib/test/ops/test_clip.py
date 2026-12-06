@@ -75,6 +75,12 @@ def _sphere(n_lat=8, n_lon=12, /):
     return trimesh(coords, array(faces, dtype='int64').T)
 
 
+def _empty_mesh():
+    '''A triangle mesh with no coordinates and no triangles.'''
+    return TriMesh(np.zeros((3, 0)),
+                   TriTopology(np.zeros((3, 0), dtype=int), coord_count=0))
+
+
 def _volume(mesh, /):
     '''The signed volume a closed, outward-wound triangle mesh encloses.'''
     coords = asarray(imath.mag(mesh.coords))
@@ -263,6 +269,25 @@ class TestTheClipInputs(TestCase):
         with self.assertRaises(ValueError):
             clip(triangle, array([0.0, 0.0, 0.5]), array([0.0, 0.0, 1.0]))
 
+    def test_an_open_surface_is_refused_even_when_the_plane_misses_it(self):
+        # Both miss paths are shortcuts around the cut, and both used to return
+        # before anything looked at the surface: one an empty mesh, one the
+        # open sheet itself.
+        sheet = trimesh(array([[0.0, 1.0, 0.0], [0.0, 0.0, 1.0],
+                               [0.0, 0.0, 0.0]]), array([[0], [1], [2]]))
+        for height in (0.5, -0.5):
+            with self.subTest(height=height):
+                with self.assertRaisesRegex(ValueError, 'not closed'):
+                    clip(sheet, array([0.0, 0.0, height]),
+                         array([0.0, 0.0, 1.0]))
+
+    def test_a_bad_plane_is_refused_for_an_empty_mesh(self):
+        empty = _empty_mesh()
+        with self.assertRaises(ValueError):
+            clip(empty, np.zeros(3), np.zeros(3))
+        with self.assertRaises(ValueError):
+            clip(empty, np.zeros(2), array([0.0, 0.0, 1.0]))
+
     def test_a_non_mesh_is_refused(self):
         with self.assertRaises(TypeError):
             clip(42, np.zeros(3), array([0.0, 0.0, 1.0]))
@@ -412,6 +437,13 @@ class TestTheSection(TestCase):
     def test_a_bad_origin_is_refused(self):
         with self.assertRaises(ValueError):
             section(_cube(), np.zeros(2), array([0.0, 0.0, 1.0]))
+
+    def test_a_bad_plane_is_refused_for_an_empty_mesh(self):
+        empty = _empty_mesh()
+        with self.assertRaises(ValueError):
+            section(empty, np.zeros(3), np.zeros(3))
+        with self.assertRaises(ValueError):
+            section(empty, np.zeros(2), array([0.0, 0.0, 1.0]))
 
 
 # Exports ####################################################################

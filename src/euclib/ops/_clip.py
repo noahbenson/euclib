@@ -50,7 +50,8 @@ from numpy import (
 from immlib import math as imath, to_array
 
 from ..types import SegPath, SegTopology, TriMesh, TriTopology
-from ._boolean import _empty_mesh, _welded, boolean_intersection
+from ._boolean import (
+    _empty_mesh, _loose_edges, _simplified, _welded, boolean_intersection)
 from ._common import scaled_tolerance
 from ._common import units_of as _units_of, vertices_of as _vertices_of
 
@@ -93,6 +94,18 @@ def _checked(mesh, /):
         raise ValueError(
             "clipping and sectioning are defined for triangle meshes in"
             f" three-dimensional space; found dimension {mesh.dim}")
+
+
+def _closed(points, tris, tol, /):
+    '''Whether every edge of a mesh's surface is shared by two triangles.
+
+    The surface is read the way the boolean operations read it: coincident
+    corners are welded first, so a mesh that lists one position several times
+    is judged by the surface it spells rather than by the spelling.
+    '''
+    faces = _simplified(points, tris, tol)
+    return not _loose_edges([tuple(int(i) for i in faces[:, k])
+                             for k in range(faces.shape[1])])
 
 
 # Clipping ###################################################################
@@ -227,12 +240,18 @@ def clip(mesh, origin, normal, /, *, tolerance=None):
     '''
     _checked(mesh)
     units = _units_of(mesh)
+    # The plane is checked before the shortcuts: it is what the caller passed,
+    # and a bad one is refused whatever the mesh holds.
+    origin = _position(origin, units)
+    normal = _direction(normal)
     if mesh.coord_count == 0:
         return _empty_mesh(units)
     points = _vertices_of(mesh)
     tol = scaled_tolerance(points, tolerance)
-    origin = _position(origin, units)
-    normal = _direction(normal)
+    if not _closed(points, mesh.topo.indices, tol):
+        raise ValueError(
+            "clipping needs a closed surface, and the mesh is not closed:"
+            " some of its edges are not shared by exactly two triangles")
     depth = normal @ (points - origin[:, None])
     # The whole mesh on one side: there is nothing to cut, and no cap to make.
     if float(depth.max()) <= tol:
@@ -408,12 +427,14 @@ def section(mesh, origin, normal, /, *, tolerance=None):
     '''
     _checked(mesh)
     units = _units_of(mesh)
+    # As for `clip`: the plane is checked before the empty shortcut, so a bad
+    # one is refused even when there is no surface to cut.
+    origin = _position(origin, units)
+    normal = _direction(normal)
     if mesh.coord_count == 0:
         return _empty_path(units)
     points = _vertices_of(mesh)
     tol = scaled_tolerance(points, tolerance)
-    origin = _position(origin, units)
-    normal = _direction(normal)
     depth = normal @ (points - origin[:, None])
     tris = asarray(mesh.topo.indices)
     ends = _section_segments(points, tris, depth, tol)
