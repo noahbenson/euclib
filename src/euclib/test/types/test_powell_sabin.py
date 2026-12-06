@@ -268,6 +268,20 @@ class TestTheElementOnATriangle(TestCase):
             with self.subTest(channel=channel):
                 self.assertLess(np.abs(got[channel] - want).max(), 1e-12)
 
+    def test_the_hessian_carries_one_copy_per_position(self):
+        # A quadratic's hessian is constant, but a caller may ask at several
+        # positions at once; the answer must still carry the position axis, or
+        # the caller's reshape fails.
+        rng = np.random.default_rng(8)
+        ordinates = rng.normal(size=(2, 6))
+        weights = random_weights(rng, 4)
+        got = _powell_sabin.evaluate_hessian(ordinates, weights)
+        self.assertEqual(got.shape, (2, 2, 2, 4))
+        for q in range(4):
+            one = _powell_sabin.evaluate_hessian(ordinates, weights[:, q])
+            with self.subTest(position=q):
+                self.assertTrue(np.allclose(got[..., q], one, atol=1e-12))
+
     def test_the_numbers_do_not_change_when_the_triangle_is_turned(self):
         '''The element's data does not depend on where the geometry is.
 

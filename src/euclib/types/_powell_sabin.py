@@ -230,7 +230,11 @@ def evaluate_hessian(ordinates, w, /):
     if w.ndim == 1:
         return im.einsum('abw,...w->ab...', basis, ordinates)
     flat = im.einsum('abw,...w->ab...', basis, ordinates)
-    return im.reshape(flat, (2, 2) + ordinates.shape[:-1] + (w.shape[1],))
+    # A quadratic's hessian is the same at every position, so the constant
+    # result is broadcast along the position axis; reshaping it as though it
+    # already carried one makes the call fail for more than one position.
+    return im.broadcast_to(im.mag(flat)[..., None],
+                           flat.shape + (w.shape[1],))
 
 
 def evaluate_gradient(ordinates, w, /):

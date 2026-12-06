@@ -2516,6 +2516,23 @@ class TestThePropertyGradient(TestCase):
                 self.assertEqual(asarray(p.prophess('q', at=at)).shape,
                                  (3, 3, 1))
 
+    def test_a_split_scheme_answers_its_hessian_at_many_positions(self):
+        # One call with two positions must give one hessian per position. The
+        # Powell-Sabin hessian is constant on a piece, but the answer still
+        # carries the position axis, as the caller's reshape expects.
+        tri = TriMesh(array([[0., 1., 0.], [0., 0., 1.], [0., 0., 0.]]),
+                      TriTopology([[0], [1], [2]]))
+        at = array([[0.2, 0.3], [0.2, 0.1], [0., 0.]])
+        for (interp, order) in (('powell-sabin', 2), ('clough-tocher', 3)):
+            p = tri.withprop('q', tri.coords[0], interp=(interp, order))
+            both = asarray(p.prophess('q', at=at))
+            self.assertEqual(both.shape, (3, 3, 2))
+            for q in range(2):
+                one = asarray(p.prophess('q', at=at[:, q:q + 1]))
+                with self.subTest(interp=interp, position=q):
+                    self.assertTrue(allclose(both[..., q], one[..., 0],
+                                             atol=1e-12))
+
     def test_the_split_schemes_hessians_agree_with_a_numerical_one(self):
         # A patch quadratic or cubic on each piece has a hessian that is
         # constant or linear within one, and with true slopes the fit
