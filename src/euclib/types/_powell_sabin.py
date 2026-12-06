@@ -48,7 +48,7 @@ from __future__ import annotations
 
 import immlib.math as im
 from ._shared import neighbours_of, zeros_of as _zeros_of
-from numpy import argmin, array, asarray, einsum, stack, zeros
+from numpy import array, asarray, zeros
 
 # The split ##################################################################
 
@@ -174,16 +174,16 @@ def bernstein_gradient(w, /):
                   im.multiply(2.0, im.subtract(three, two))])]))
 
 
-def bernstein_hessian(w, /):
+def bernstein_hessian():
     '''The second derivatives of the six degree-two Bernstein polynomials.
 
     Every one of them is a constant, the basis being quadratic, so the answer
-    does not depend on the weights at all --- the weights are taken only to say
-    how many positions are being asked about. The derivatives are taken against
-    the *last* weight twice over, as `bernstein_gradient`'s are taken once,
-    because the three sum to one: a step along the first weight is a step
-    against the third, and that is true of the second derivative too, which is
-    why the reduction here is four terms rather than one.
+    does not depend on the weights; the caller fixes the number of positions.
+    The derivatives are taken against the *last* weight twice over, as
+    `bernstein_gradient`'s are taken once, because the three sum to one: a
+    step along the first weight is a step against the third, and that is true
+    of the second derivative too, which is why the reduction here is four
+    terms rather than one.
 
     Returns
     -------
@@ -226,7 +226,7 @@ def evaluate_hessian(ordinates, w, /):
     Q)`` --- one hessian per pair of free weights, with the channels in their
     usual place.
     '''
-    basis = bernstein_hessian(w)
+    basis = bernstein_hessian()
     if w.ndim == 1:
         return im.einsum('abw,...w->ab...', basis, ordinates)
     flat = im.einsum('abw,...w->ab...', basis, ordinates)
@@ -308,8 +308,8 @@ def piece_map(places, piece, /):
 
 def _value_row(piece, point, places, within, /):
     '''The row reading one mini-triangle's value at a vertex of the split.'''
-    return _place(bernstein(im.matmul(im.mag(within[piece]),
-                                       im.mag(places[point]))), piece)
+    return _place(bernstein(im.mag(im.matmul(im.mag(within[piece]),
+                                              im.mag(places[point])))), piece)
 
 
 def _slope_row(piece, point, direction, places, within, /):
@@ -332,9 +332,9 @@ def _slope_row(piece, point, direction, places, within, /):
     centre = im.mag(im.matmul(im.mag(within[piece]), im.mag(places[point])))
     # Accumulated, because the multi-indices collide: ``e_here + e_along`` is
     # the same index for (0, 1) as for (1, 0), so two of the nine pairs reach
-    # each of the six slots and the terms add. Setting rather than adding is how
-    # this first read --- and it answered wrongly, which is what the tests on
-    # the array path caught.
+    # each of the six slots. The terms must add rather than overwrite: setting
+    # would keep only the last of the pair and drop the other from the
+    # derivative.
     zero = im.multiply(im.mag(centre)[0], 0.0)
     entries = [zero for _ in range(6)]
     for (here, weight) in enumerate(centre):
