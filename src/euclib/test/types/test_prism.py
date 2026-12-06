@@ -34,7 +34,7 @@ def _surfaces():
 
 
 def _prism():
-    '''A sheet of two prisms, each one unit of area and two units thick.'''
+    '''A sheet of two prisms covering one unit of area, two units thick.'''
     (lower, upper) = _surfaces()
     return PrismMesh(stack([lower, upper]), _topo())
 
