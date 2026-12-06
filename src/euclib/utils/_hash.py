@@ -103,6 +103,17 @@ def values_equal(a, b, /):
     '''
     if a is b:
         return True
+    # Mappings are compared by their keys and their values, recursively. The
+    # order of the cases matches `content_hash`, including the type name, so
+    # the equality and the hash agree on the same structures.
+    amap = isinstance(a, Mapping)
+    bmap = isinstance(b, Mapping)
+    if amap or bmap:
+        if not (amap and bmap) or type(a).__name__ != type(b).__name__:
+            return False
+        if set(a.keys()) != set(b.keys()):
+            return False
+        return all(values_equal(a[key], b[key]) for key in a)
     # Quantities are compared by units and magnitude. They are checked before
     # the array cases because a quantity's magnitude may itself be an array,
     # and because ``quantity == quantity`` yields an array for array-valued
@@ -123,6 +134,15 @@ def values_equal(a, b, /):
             return bool(array_equal(_to_array(a), _to_array(b)))
         except Exception:
             return False
+    # Sequences are compared in order and with the same type, as
+    # `content_hash` hashes them.
+    aseq = isinstance(a, (tuple, list))
+    bseq = isinstance(b, (tuple, list))
+    if aseq or bseq:
+        if not (aseq and bseq) or type(a).__name__ != type(b).__name__:
+            return False
+        return (len(a) == len(b)
+                and all(values_equal(x, y) for (x, y) in zip(a, b)))
     try:
         return bool(a == b)
     except Exception:
