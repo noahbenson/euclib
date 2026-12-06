@@ -388,6 +388,26 @@ class TestSimplexProperties(TestCase):
         self.assertEqual(m[0, 'a'].tolist(), [1., 2., 3., 4.])
         self.assertEqual(m['a'].tolist(), [1., 2., 3., 4., 5., 6.])
 
+    def test_fallback_restricts_the_gradient_with_the_value(self):
+        # A gradient is derivative data over the value's spatial axis, so
+        # restricting the value restricts it along the same axis rather than
+        # dropping it.
+        coords = array([[0., 1., 2., 3., 4., 5.],
+                        [0., 0., 0., 0., 0., 0.],
+                        [0., 0., 0., 0., 0., 0.]])
+        topo = MeshTopology([[0, 0], [1, 2], [2, 3]], coord_count=6)
+        gradient = array([[10., 11., 12., 13., 14., 15.],
+                          [20., 21., 22., 23., 24., 25.],
+                          [30., 31., 32., 33., 34., 35.]])
+        m = (Cloud(coords, topo)
+             .withprop('a', array([1., 2., 3., 4., 5., 6.]),
+                       gradient=gradient))
+        self.assertEqual(m[0, 'a'].tolist(), [1., 2., 3., 4.])
+        got = m._prop_for('a', 0).gradient
+        self.assertEqual(got.tolist(), [[10., 11., 12., 13.],
+                                        [20., 21., 22., 23.],
+                                        [30., 31., 32., 33.]])
+
 
 class TestEquality(TestCase):
     '''Tests for geometry equality and hashing.'''

@@ -1733,11 +1733,16 @@ def _restrict_property(prop, mask, count, /):
     pmask = prop.mask
     if pmask is not None and getattr(pmask, 'ndim', 0) > 0:
         pmask = pmask[sel]
+    # A gradient has the value's spatial dimensions last, so the same
+    # selection restricts it along the axis it describes.
+    pgrad = prop.gradient
+    if pgrad is not None:
+        pgrad = pgrad[sel]
     return Property(
         prop.value[sel], (count,), backend=prop.backend,
         vartype=prop.vartype, interp=prop.interp, extrap=prop.extrap,
         dtype=prop.dtype, mask=pmask,
-        null=prop.null, detach=prop.detach)
+        null=prop.null, detach=prop.detach, gradient=pgrad)
 
 
 def _is_boolean_mask(x, /):
