@@ -38,8 +38,6 @@ from numpy import (
     abs as npabs, asarray, concatenate, cross, cumsum, empty, floor, sqrt,
     zeros)
 
-from immlib import math as imath, to_array
-
 from ..types import TriMesh, TriTopology
 from ._common import (
     DEFAULT_TOLERANCE, units_of as _units_of, vertices_of as _vertices_of)
