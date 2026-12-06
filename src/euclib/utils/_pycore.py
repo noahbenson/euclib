@@ -79,8 +79,10 @@ def simplex_measures(coords, indices):
     indices = asarray(indices)
     order = indices.shape[0] - 1
     if order == 0:
-        # A vertex is a point; it has no length, area, or volume.
-        return zeros(indices.shape[1])
+        # A vertex is a point; it has no length, area, or volume. Indexing a
+        # row of `coords` gives a zero in the coordinates' own backend and
+        # units, as every other order's measure is.
+        return imath.zeros_like(coords[0][indices[0]])
     # The vectors from the simplex's first corner to each of its others.
     origin = coords[:, indices[0]]
     edges = [coords[:, indices[i]] - origin
@@ -820,12 +822,17 @@ def simplexes_separation(first, second, /):
     def pairs(count, /):
         return [(i, j) for i in range(count) for j in range(i + 1, count)]
 
-    for (u, v) in pairs(a.shape[1]):
-        if _segment_meets_simplex(a[:, u], a[:, v], b):
-            return 0.0
-    for (u, v) in pairs(b.shape[1]):
-        if _segment_meets_simplex(b[:, u], b[:, v], a):
-            return 0.0
+    # A segment through a simplex is a crossing only when the other side has an
+    # edge for it to cross. A point on an edge is already found by the vertex
+    # distances above, and a 0-simplex has no face for `_segment_meets_simplex`
+    # to ask about.
+    if a.shape[1] > 1 and b.shape[1] > 1:
+        for (u, v) in pairs(a.shape[1]):
+            if _segment_meets_simplex(a[:, u], a[:, v], b):
+                return 0.0
+        for (u, v) in pairs(b.shape[1]):
+            if _segment_meets_simplex(b[:, u], b[:, v], a):
+                return 0.0
     for (u, v) in pairs(a.shape[1]):
         for (s, t) in pairs(b.shape[1]):
             (ta, tb) = closest_segment_params(
@@ -841,6 +848,10 @@ def point_simplex_distance(point, simplex, /):
     point = _as_numpy(point)
     simplex = _as_numpy(simplex)
     count = simplex.shape[1]
+    if count == 1:
+        # A 0-simplex is one corner: the distance is straight to it, and the
+        # barycentric search below needs at least one edge to work with.
+        return float(((point - simplex[:, 0]) ** 2).sum() ** 0.5)
     indices = arange(count).reshape(count, 1)
     (index, weight) = closest_simplex(simplex, indices, point.reshape(-1, 1))
     first = asarray(weight).reshape(-1)
@@ -1361,11 +1372,16 @@ def _face_is_flat(corners, normal, /):
             break
     if line is None:
         return False
+    # The 2-D cross product in the plane's frame, where the area lives: two
+    # projected vectors are collinear exactly when their product of components
+    # cancels. The raw three-dimensional components cannot say that.
+    line_across = _dot(line, across)
+    line_along = _dot(line, along)
     for c in corners[1:]:
         step = tuple(c[k] - origin[k] for k in range(3))
-        if abs(_dot(step, across) * line[2] - _dot(step, along) * line[1]) \
-                + abs(_dot(step, across) * line[0] - _dot(step, along) * line[2]) \
-                + abs(_dot(step, along) * line[0] - _dot(step, across) * line[1]) \
+        step_across = _dot(step, across)
+        step_along = _dot(step, along)
+        if abs(step_across * line_along - step_along * line_across) \
                 > 1e-9 * span * span:
             # A corner off the line: the face has an area.
             return True
@@ -1624,9 +1640,15 @@ def closest_prism(coords0, coords1, indices, tetrahedra, query,
         drift = dc + u * f0 + v * f1
         res = (c0 + u * e0 + v * e1 + e * drift) - wanted
         jac = np.stack([e0 + e * f0, e1 + e * f1, drift], axis=1)
-        # The right-hand side is given a trailing axis so that solve reads it as
-        # one column per query rather than as a matrix of batches.
-        step = linalg.solve(jac.transpose(2, 0, 1), (-res).T[:, :, None])[:, :, 0]
+        # A batched pseudo-inverse rather than a factorization: the systems are
+        # tiny, and a flat prism's surfaces coincide, vanishing the third
+        # Jacobian column. The pseudo-inverse resolves that singular system
+        # where `solve` raises, and `refine_prism` solves the same system the
+        # same way. The right-hand side keeps its trailing axis so that the
+        # contraction gives one column per query rather than a matrix of
+        # batches.
+        step = (linalg.pinv(jac.transpose(2, 0, 1))
+                @ (-res).T[:, :, None])[:, :, 0]
         x = x + step
         if not isfinite(step).all() or np.abs(step).max() < _TOLERANCE:
             break

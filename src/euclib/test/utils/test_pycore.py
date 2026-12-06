@@ -175,6 +175,31 @@ class TestSimplexMeasures(TestCase):
         got = simplex_measures(coords, array([[0], [1], [2]]))
         self.assertEqual(str(got.units), 'meter ** 2')
 
+    def test_a_vertex_measure_is_zero(self):
+        # A 0-simplex is one corner: three of them measure nothing.
+        self.assertTrue(allclose(
+            simplex_measures(self.TRIANGLE, array([[0, 1, 2]])),
+            [0.0, 0.0, 0.0]))
+
+    def test_a_vertex_measure_keeps_the_backend(self):
+        # The zero of a point is still a measure, so it belongs to the
+        # coordinates' array rather than becoming a NumPy one.
+        torch = self._torch()
+        coords = torch.tensor(self.TRIANGLE, dtype=torch.float64)
+        got = simplex_measures(coords, array([[0, 1, 2]]))
+        self.assertTrue(torch.is_tensor(getattr(got, 'm', got)),
+                        f"a tensor geometry's vertex measures came back "
+                        f"{type(got)}")
+        self.assertEqual(asarray(mag(got)).shape, (3,))
+        self.assertTrue(allclose(mag(got), zeros(3)))
+
+    def test_a_vertex_measure_keeps_the_units(self):
+        import pint
+        ureg = pint.UnitRegistry()
+        got = simplex_measures(self.TRIANGLE * ureg.meter, array([[0, 1, 2]]))
+        self.assertTrue(allclose(mag(got), zeros(3)))
+        self.assertEqual(str(got.units), 'meter')
+
 
 class TestFaceWeights(TestCase):
     '''The weights of the nearest point on each simplex, to its position.
@@ -286,6 +311,29 @@ class TestTriangleBoxPolygon(TestCase):
             array([[0., 1., 2.], [0., 1., 2.]]),
             array([[10., 11.], [10., 11.]]))
         self.assertEqual(poly.shape, (2, 0))
+
+
+class TestFaceIsFlat(TestCase):
+    '''Whether a set of corners spans an area, rather than a line or a point.'''
+
+    def test_collinear_corners_do_not_span_an_area(self):
+        # The predicate reads the corners in the plane's own frame. A line
+        # along an axis and a line along a diagonal must both project to a
+        # line; comparing the raw three-dimensional components cannot say so.
+        for (label, corners, normal) in (
+                ('along an axis',
+                 [(0.0, 0.0, 0.0), (1.0, 0.0, 0.0), (2.0, 0.0, 0.0)],
+                 array([0.0, 0.0, 1.0])),
+                ('along a diagonal',
+                 [(0.0, 0.0, 0.0), (1.0, 1.0, 1.0), (2.0, 2.0, 2.0)],
+                 array([1.0, -1.0, 0.0]))):
+            with self.subTest(line=label):
+                self.assertFalse(python_kernel._face_is_flat(corners, normal))
+
+    def test_three_corners_off_a_line_span_an_area(self):
+        corners = [(0.0, 0.0, 0.0), (1.0, 0.0, 0.0), (0.0, 1.0, 0.0)]
+        self.assertTrue(
+            python_kernel._face_is_flat(corners, array([0.0, 0.0, 1.0])))
 
 
 class TestTheTwoKernelsAgree(TestCase):

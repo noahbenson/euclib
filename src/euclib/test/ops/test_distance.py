@@ -17,7 +17,7 @@ import numpy as np
 from numpy import asarray
 from numpy import allclose, array, sqrt, stack, zeros
 
-from euclib.utils._pycore import simplexes_separation
+from euclib.utils._pycore import point_simplex_distance, simplexes_separation
 from euclib.ops import distance, nearest, positions_of, separation
 from euclib.types import (
     Grid, GridTopology, PrismMesh, PrismTopology, SegPath, SegTopology, TriMesh,
@@ -298,6 +298,23 @@ class TestTheSimplexSeparation(TestCase):
         self.assertAlmostEqual(
             simplexes_separation(a, through + array([[0.], [0.], [2.]])), 1.0,
             places=12)
+
+    def test_a_corner_is_a_simplex_of_order_zero(self):
+        # "Any order" includes a 0-simplex: one corner, with no edge for the
+        # barycentric search to work from, is still a distance away.
+        corner = array([[0.], [0.], [0.]])
+        self.assertAlmostEqual(
+            point_simplex_distance(array([3., 4., 0.]), corner), 5.0,
+            places=12)
+        # A corner on a segment is no distance from it, and a corner clear of
+        # a triangle is as far away as the nearest point of the triangle.
+        self.assertEqual(
+            simplexes_separation(corner, array([[0., 3.], [0., 4.], [0., 0.]])),
+            0.0)
+        self.assertAlmostEqual(
+            simplexes_separation(
+                corner, array([[0., 1., 0.], [0., 0., 1.], [2., 2., 2.]])),
+            2.0, places=12)
 
     def test_two_segments(self):
         one = array([[0., 1.], [0., 0.], [0., 0.]])

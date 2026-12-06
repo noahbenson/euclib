@@ -739,6 +739,20 @@ class TestContainmentAndDistance(TestCase):
         self.assertTrue(allclose(got, [0.0, 0.0]),
                         f"a position inside was given a distance of {got.tolist()}")
 
+    def test_a_flat_prism_is_answered_rather_than_refused(self):
+        # Coincident surfaces leave the elevation unconstrained: the Newton
+        # Jacobian's third column vanishes. The search must still answer, as
+        # the differentiable refinement already does.
+        mesh = self._mesh(height=0.0)
+        self.assertTrue(bool(asarray(contains(
+            mesh, array([0.25, 0.25, 0.0])[:, None])).ravel()[0]))
+        self.assertFalse(bool(asarray(contains(
+            mesh, array([0.25, 0.25, 0.5])[:, None])).ravel()[0]))
+        got = asarray(distance(
+            mesh, array([0.25, 0.25, 0.5])[:, None])).ravel()
+        self.assertTrue(allclose(got, [0.5]),
+                        f"a flat prism's distance came back {got.tolist()}")
+
     def _torch(self, /):
         try:
             import torch

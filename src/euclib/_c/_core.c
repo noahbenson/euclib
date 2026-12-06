@@ -578,19 +578,23 @@ face_is_flat(const double kept[][3], const int *on, int count,
     if (!has_line) {
         return 0;
     }
-    for (i = 1; i < count; ++i) {
-        double step[3];
-        double sa, sl;
-        for (p = 0; p < 3; ++p) {
-            step[p] = kept[on[i]][p] - origin[p];
-        }
-        sa = dot3(step, across);
-        sl = dot3(step, along);
-        if (fabs(sa * line[2] - sl * line[1])
-                + fabs(sa * line[0] - sl * line[2])
-                + fabs(sl * line[0] - sa * line[1])
-                > 1e-9 * span * span) {
-            return 1;
+    {
+        double la = dot3(line, across);
+        double ll = dot3(line, along);
+        for (i = 1; i < count; ++i) {
+            double step[3];
+            double sa, sl;
+            for (p = 0; p < 3; ++p) {
+                step[p] = kept[on[i]][p] - origin[p];
+            }
+            sa = dot3(step, across);
+            sl = dot3(step, along);
+            /* The 2-D cross product in the plane's frame, where the area
+             * lives: two projected vectors are collinear exactly when this
+             * cancels. The raw components cannot say that. */
+            if (fabs(sa * ll - sl * la) > 1e-9 * span * span) {
+                return 1;
+            }
         }
     }
     return 0;
