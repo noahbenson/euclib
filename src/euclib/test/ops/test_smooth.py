@@ -18,6 +18,8 @@ from numpy import (allclose, asarray, eye, meshgrid, ones, stack, zeros)
 import unittest
 from unittest import TestCase
 
+from immlib import math as imath
+
 from euclib.ops._smooth import (_boundary_vertices, _cotangents, _mass,
                                 smooth, _smooth_values, _smoothing_kernel,
                                 _stiffness)
@@ -104,6 +106,27 @@ class TestTheOperators(TestCase):
         self.assertAlmostEqual(float(_mass(coords, indices).sum()), 0.5,
                                places=12)
 
+    def test_the_mass_of_a_tetrahedron_is_its_volume(self):
+        # A lumped mass splits the simplex's measure equally over its corners;
+        # the Voronoi share is a triangle's construction and does not sum to a
+        # solid's volume.
+        coords = asarray([[0., 1., 0., 0.],
+                          [0., 0., 1., 0.],
+                          [0., 0., 0., 1.]])
+        indices = asarray([[0], [1], [2], [3]])
+        M = _mass(coords, indices)
+        self.assertTrue(allclose(M.diagonal(), [1.0 / 24.0] * 4))
+        self.assertAlmostEqual(float(M.sum()), 1.0 / 6.0, places=12)
+
+    def test_the_mass_of_a_path_lumps_each_length(self):
+        # A segment's Voronoi share is zero; each endpoint owns half the length
+        # instead, so the middle vertex of a three-point path owns a whole one.
+        coords = asarray([[0., 1., 2.], [0., 0., 0.]])
+        indices = asarray([[0, 1], [1, 2]])
+        M = _mass(coords, indices)
+        self.assertTrue(allclose(M.diagonal(), [0.5, 1.0, 0.5]))
+        self.assertAlmostEqual(float(M.sum()), 2.0, places=12)
+
 class TestTheSmoothingStep(TestCase):
     '''One step of the diffusion equation.'''
 
@@ -170,6 +193,18 @@ class TestTheSmoothingStep(TestCase):
         with self.assertRaises(ValueError):
             _smooth_values(coords[0], coords, indices, method='spectral')
 
+    def test_a_path_can_be_smoothed_by_either_method(self):
+        # A path's mass is its lumped length, so the implicit solve has a mass
+        # to normalize by and the explicit step has something to divide by.
+        coords = asarray([[0., 1., 2., 3., 4.], [0., 0., 0., 0., 0.]])
+        indices = asarray([[0, 1, 2, 3], [1, 2, 3, 4]])
+        bump = asarray([0.0, 10.0, 0.0, 10.0, 0.0])
+        for method in ('implicit', 'explicit'):
+            with self.subTest(method=method):
+                out = _smooth_values(bump, coords, indices, method=method)
+                self.assertTrue(bool(np.isfinite(out).all()))
+                self.assertFalse(allclose(out, bump))
+
 class TestTheSmoothOperation(TestCase):
     '''The entry point: a name or an array in, a `Property` out.'''
 
@@ -217,6 +252,36 @@ class TestTheSmoothOperation(TestCase):
         mesh = self._mesh().withprop((0, 'b'), bump)
         self.assertTrue(allclose(asarray(smooth(mesh, (0, 'b')).value),
                                  asarray(smooth(mesh, bump).value)))
+
+    def test_a_quantity_keeps_its_units(self):
+        import pint
+        ureg = pint.UnitRegistry()
+        (coords, _) = _square()
+        bump = (coords[0] - 1.5) ** 2 + (coords[1] - 1.5) ** 2
+        metric = bump * ureg.meter
+        mesh = self._mesh().withprop('b', metric)
+        out = smooth(mesh, 'b')
+        self.assertEqual(str(out.value.units), 'meter')
+        self.assertTrue(allclose(asarray(imath.mag(out.value)),
+                                 asarray(smooth(mesh, bump).value)))
+
+    def test_a_named_property_keeps_its_metadata(self):
+        (coords, _) = _square()
+        bump = (coords[0] - 1.5) ** 2 + (coords[1] - 1.5) ** 2
+        mesh = self._mesh().withprop('b', bump, interp=2)
+        out = smooth(mesh, 'b')
+        self.assertEqual(out.interp, mesh.propinfo('b').interp)
+
+    def test_a_grid_property_keeps_its_units_and_metadata(self):
+        import pint
+        from euclib.types import Grid, GridTopology
+        ureg = pint.UnitRegistry()
+        grid = Grid(eye(4), GridTopology((5, 5, 5)))
+        step = zeros((5, 5, 5)); step[2:] = 10.0
+        held = grid.withprop('s', step * ureg.meter, interp=1)
+        out = smooth(held, 's', kernel='gaussian', sigma=1.0)
+        self.assertEqual(str(out.value.units), 'meter')
+        self.assertEqual(out.interp, held.propinfo('s').interp)
 
 def _cube():
     '''The unit cube as six tetrahedra, all eight vertices on its skin.'''
@@ -357,6 +422,28 @@ class TestTheTensorPath(TestCase):
         self.assertTrue(allclose(
             asarray(_smooth_values(held, coords, indices)).ravel(),
             asarray(_smooth_values(bump, coords, indices)).ravel(), atol=1e-10))
+
+    def test_a_tensor_s_gradient_survives_the_public_call(self):
+        # The public entry point is documented to take a tensor; converting it
+        # with NumPy's `asarray` either raises on a gradient or drops it.
+        torch = self._needs_torch()
+        (coords, indices) = _square()
+        bump = (coords[0] - 1.5) ** 2 + (coords[1] - 1.5) ** 2
+        held = torch.tensor(bump, dtype=torch.float64, requires_grad=True)
+        mesh = TriMesh(coords, TriTopology(indices))
+        out = smooth(mesh, held)
+        self.assertTrue(bool(out.value.requires_grad))
+        out.value.sum().backward()
+        self.assertIsNotNone(held.grad)
+        self.assertTrue(bool(held.grad.abs().sum() > 0))
+
+    def test_a_plain_tensor_stays_a_tensor(self):
+        torch = self._needs_torch()
+        (coords, indices) = _square()
+        bump = (coords[0] - 1.5) ** 2 + (coords[1] - 1.5) ** 2
+        mesh = TriMesh(coords, TriTopology(indices))
+        out = smooth(mesh, torch.tensor(bump, dtype=torch.float64))
+        self.assertIsInstance(out.value, torch.Tensor)
 
 class TestTheTetrahedralOperator(TestCase):
     '''The Laplacian on a solid, which the cotangent formula does not give.

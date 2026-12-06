@@ -19,10 +19,15 @@ discretization gives on a triangle and what it gives on a tetrahedron too. One
 implementation serves both, the difference being only what each simplex's
 measure is.
 
-The mass is Meyer's *mixed* Voronoi area: the Voronoi area of a vertex within
-each triangle, except that a triangle obtuse at a corner gives that corner half
-its area and the other two a quarter each. The plain Voronoi area goes negative
-on an obtuse triangle, and the mixed form is what keeps the mass positive.
+The mass is Meyer's *mixed* Voronoi area on a triangle: the Voronoi area of a
+vertex within each triangle, except that a triangle obtuse at a corner gives
+that corner half its area and the other two a quarter each. The plain Voronoi
+area goes negative on an obtuse triangle, and the mixed form is what keeps the
+mass positive. Every other simplex gets the *lumped* mass --- an equal share of
+the simplex's measure at each of its corners --- which is the finite-element
+mass matrix's row sum and sums to the simplex's measure. On a segment the
+Voronoi construction gives nothing at all, and the lumped mass gives each
+endpoint half its length.
 
 The Laplacian is normalized by the mass before it is used, so that the step size
 is dimensionless: `M^-1 L` has eigenvalues in [0, 2] whatever the mesh's size or
@@ -133,23 +138,35 @@ def _stiffness(coords, indices, /):
 
 
 def _mass(coords, indices, /):
-    '''Meyer's mixed Voronoi area, one entry per vertex, as a sparse diagonal.'''
+    '''Meyer's mixed Voronoi area on a triangle, the lumped mass elsewhere.
+
+    The Voronoi construction is a triangle's: on a segment its share is zero,
+    and on a solid it does not sum to the element's measure. Every simplex that
+    is not a triangle therefore gets an equal share of its measure at each
+    corner, which is the finite-element mass matrix's row sum.
+    '''
     coords = asarray(coords)
     indices = asarray(indices)
-    (count, number) = indices.shape
+    (corners, _) = indices.shape
     area = to_array(imath.mag(simplex_measures(coords, indices)), detach=True)
-    cot = _cotangents(coords, indices)
     size = int(indices.max()) + 1 if indices.size else 0
     out = zeros(size)
+    if corners != 3:
+        lumped = area / float(corners)
+        for k in range(corners):
+            add.at(out, indices[k], lumped)
+        return coo_matrix((out, (arange(size), arange(size))),
+                          shape=(size, size)).tocsr()
+    cot = _cotangents(coords, indices)
     # Whether the triangle is obtuse at all, and if so at which corner: a
     # cotangent is negative exactly there, the angle being greater than a right
     # one.
-    blunt = (number == 3) & (cot < 0).any(axis=0)
+    blunt = (cot < 0).any(axis=0)
     where_blunt = (cot < 0).argmax(axis=0)
-    for k in range(count):
+    for k in range(corners):
         # A corner's Voronoi share of a triangle is an eighth of the sum over
         # its two leaving edges of `cot(opposite) * |edge|^2`.
-        (one, two) = ((k + 1) % count, (k + 2) % count)
+        (one, two) = ((k + 1) % corners, (k + 2) % corners)
         u = coords[:, indices[one]] - coords[:, indices[k]]
         v = coords[:, indices[two]] - coords[:, indices[k]]
         share = ((u * u).sum(axis=0) * cot[two]
@@ -157,10 +174,9 @@ def _mass(coords, indices, /):
         # Meyer's mixed area: a triangle obtuse at a corner gives that corner
         # half its area and the other two a quarter each, because the Voronoi
         # cells of those two fall outside it and the Voronoi share goes negative.
-        mine = share
         blunt_here = blunt & (where_blunt == k)
         blunt_else = blunt & (where_blunt != k)
-        mine = (1.0 - blunt) * asarray(mine) + blunt_here * (area / 2.0) \
+        mine = (1.0 - blunt) * asarray(share) + blunt_here * (area / 2.0) \
             + blunt_else * (area / 4.0)
         # `add.at` rather than `out[...] += `: a vertex is a corner of several
         # triangles, and the fancy-indexed `+=` keeps only the last of a
@@ -335,13 +351,37 @@ def _named(values, /):
     '''Whether ``values`` is a property name rather than a value array.
 
     Property names are hashable --- a string or an ``(order, name)`` tuple ---
-    while arrays, lists, and tensors are not.
+    while arrays and lists are not. A torch tensor is hashable by identity, so
+    tensors are excluded before the test rather than relying on it.
     '''
+    if _is_tensor(values):
+        return False
     try:
         hash(values)
     except TypeError:
         return False
     return True
+
+
+def _units(value, /):
+    '''The units a value array carries, or ``None``.'''
+    return getattr(value, 'units', None)
+
+
+def _bare(value, /):
+    '''A value's numbers without its units, keeping a tensor's graph.'''
+    if _is_tensor(value):
+        return value
+    return to_array(imath.mag(value), detach=True)
+
+
+def _metadata(held, /):
+    '''The metadata a smoothed property inherits from the one it came from.'''
+    meta = {'vartype': held.vartype, 'interp': held.interp,
+            'extrap': held.extrap, 'border': held.border,
+            'mask': held.mask, 'null': held.null,
+            'dtype': held.dtype, 'detach': held.detach}
+    return {k: v for (k, v) in meta.items() if v is not None}
 
 
 def smooth(geom, values, /, loglambda=0.0, method='implicit',
@@ -401,15 +441,25 @@ def smooth(geom, values, /, loglambda=0.0, method='implicit',
             raise ValueError(
                 f"the bilateral filter's range width must be positive; found"
                 f" {rangesigma!r}")
-        array = geom.propinfo(values).value if _named(values) else values
+        if _named(values):
+            held = geom.propinfo(values)
+            array = held.value
+            meta = _metadata(held)
+        else:
+            array = values
+            meta = {}
+        units = _units(array)
+        array = to_array(imath.mag(array), detach=True)
         if kernel == 'bilateral':
-            out = _smooth_bilateral(asarray(array), tuple(geom.shape),
+            out = _smooth_bilateral(array, tuple(geom.shape),
                                    sigma=sigma, rangesigma=rangesigma,
                                    border=border)
         else:
-            out = _smooth_grid(asarray(array), tuple(geom.shape), sigma=sigma,
+            out = _smooth_grid(array, tuple(geom.shape), sigma=sigma,
                               kernel=kernel, border=border)
-        return Property(out, geom.property_shape)
+        if units is not None:
+            out = out * units
+        return Property(out, geom.property_shape, **meta)
     if not isinstance(geom, SimplexGeometry):
         raise TypeError(
             f"expected a SimplexGeometry or a Grid; found {type(geom).__name__}")
@@ -418,17 +468,17 @@ def smooth(geom, values, /, loglambda=0.0, method='implicit',
         array = held.value
         # A smoothed field is still the same kind of thing: its type, its unit
         # and its interpolation go with it.
-        meta = {'vartype': held.vartype, 'interp': held.interp,
-                'extrap': held.extrap, 'border': held.border,
-                'mask': held.mask, 'null': held.null,
-                'dtype': held.dtype, 'detach': held.detach}
-        meta = {k: v for (k, v) in meta.items() if v is not None}
+        meta = _metadata(held)
     else:
         array = values
         meta = {}
-    out = _smooth_values(asarray(array), asarray(geom.coords),
+    units = _units(array)
+    out = _smooth_values(_bare(array),
+                        to_array(imath.mag(geom.coords), detach=True),
                         geom.topo.indices, loglambda=loglambda, method=method,
                         fixboundary=fixboundary)
+    if units is not None:
+        out = out * units
     return Property(out, geom.property_shape, **meta)
 
 # Images #####################################################################
