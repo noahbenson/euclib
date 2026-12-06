@@ -545,7 +545,10 @@ def _prism_layer_values(values, indices, coord_count, /):
         A ``(C..., K, N)`` array, one column per coordinate of one layer, in the
         backend of ``values``.
     """
-    values = asarray(values)
+    units = getattr(values, 'units', None)
+    values = im.mag(values)
+    if not hasattr(values, 'reshape'):
+        values = asarray(values)
     indices = asarray(indices)
     (layers, triangles) = (values.shape[-3], values.shape[-2])
     count = int(coord_count)
@@ -557,10 +560,13 @@ def _prism_layer_values(values, indices, coord_count, /):
     shares[arange(triangles * 3), named] = 1.0
     seen = shares.sum(axis=0)
     shares = shares * where(seen > 0, 1.0 / where(seen > 0, seen, 1.0), 0.0)
-    # One contraction over the values' triangle-and-corner axis at once.
-    flat = im.mag(im.reshape(values, values.shape[:-2] + (triangles * 3,)))
-    joined = im.mag(im.einsum('...kq,qn->...kn', flat, shares))
-    return im.mag(im.reshape(joined, values.shape[:-2] + (count,)))
+    # One contraction over the values' triangle-and-corner axis at once. The
+    # sharing matrix is converted to the values' backend so that a tensor's
+    # graph survives the contraction.
+    flat = values.reshape(values.shape[:-2] + (triangles * 3,))
+    joined = im.einsum('...kq,qn->...kn', flat, _to_like(values, shares))
+    out = joined.reshape(values.shape[:-2] + (count,))
+    return out * units if units is not None else out
 
 
 

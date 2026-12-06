@@ -214,6 +214,18 @@ class TestMasks(TestCase):
         got = ravel(asarray(p.prop('v', at=at, interp=('catmull-rom', 3))))
         self.assertAlmostEqual(float(got[0]), 1.0)
 
+    def test_a_masked_spline_read_names_the_grid_s_own_cells(self):
+        # A spline convolves padded coefficients, so the cells it draws on are
+        # in the padded indexing. The mask is indexed by the grid's cells, and
+        # reading it with the padded indices used to raise `ValueError`.
+        p = Grid(eye(2), GridTopology((5,))).withprop(
+            'v', arange(5.), interp=('spline', 3),
+            mask=array([True, False, False, False, False]))
+        at = p.topo.Loc(sx=array([0.0, 2.0, 4.0]))
+        got = ravel(asarray(p.prop('v', at=at, interp=('spline', 3))))
+        self.assertTrue(isnan(float(got[0])))
+        self.assertTrue(allclose(got[1:], [2.0, 4.0]))
+
 
 class TestGridInterpolation(TestCase):
     '''Interpolation over a grid.'''

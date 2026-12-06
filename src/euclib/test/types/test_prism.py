@@ -470,6 +470,30 @@ class TestTheValueDistribution(TestCase):
         self.assertEqual(got.shape, (2, 1, 5))
         self.assertTrue(allclose(got[1, 0], [2.0, 4.0, 6.0, 8.0, 10.0]))
 
+    def test_a_tensor_keeps_its_graph(self):
+        torch = self._torch()
+        values = torch.tensor(self._values(), requires_grad=True)
+        got = _prism_layer_values(values, self.INDICES, 5)
+        self.assertIsInstance(got, torch.Tensor)
+        got.sum().backward()
+        self.assertIsNotNone(values.grad)
+        self.assertEqual(tuple(values.grad.shape), tuple(values.shape))
+
+    def test_a_quantity_keeps_its_units(self):
+        import immlib
+        values = immlib.quant(self._values(), 'kelvin')
+        got = _prism_layer_values(values, self.INDICES, 5)
+        self.assertEqual(str(got.units), 'kelvin')
+        self.assertTrue(allclose(asarray(immlib.math.mag(got)).ravel(),
+                                 [1.0, 2.0, 3.0, 4.0, 5.0]))
+
+    def _torch(self, /):
+        try:
+            import torch
+        except ImportError:
+            self.skipTest("torch is not installed")
+        return torch
+
 
 class TestReadingThroughTheStack(TestCase):
     '''A prism whose property names more than two elevations.
@@ -548,6 +572,28 @@ class TestReadingThroughTheStack(TestCase):
             want = self._field(array([1. / 3., 1. / 3.]), 0.5)
             self.assertAlmostEqual(got, want, places=6,
                                    msg=f"{interp} did not reproduce the field")
+
+    def test_a_tensor_read_keeps_its_graph(self):
+        torch = self._torch()
+        lower = array([[0., 1., 0.], [0., 0., 1.], [0., 0., 0.]])
+        mesh = PrismMesh(stack([lower, lower + array([[0.], [0.], [1.]])]),
+                         PrismTopology([[0], [1], [2]]))
+        values = array([[self._field(lower[:, i], t) for i in range(3)]
+                        for t in self.ELEVATIONS]).reshape(3, 1, 3)
+        tensor = torch.tensor(values, requires_grad=True)
+        carried = mesh.withprop('v', (self.ELEVATIONS, tensor))
+        got = carried.prop('v', at=self._at(carried, 0.5),
+                           interp=('polynomial', 1))
+        self.assertIsInstance(got, torch.Tensor)
+        got.sum().backward()
+        self.assertIsNotNone(tensor.grad)
+
+    def _torch(self, /):
+        try:
+            import torch
+        except ImportError:
+            self.skipTest("torch is not installed")
+        return torch
 
     def test_a_scalar_elevation_is_left_to_the_surface_methods(self):
         # One elevation is not a stack: nothing is between the layers, so the

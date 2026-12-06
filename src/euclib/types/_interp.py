@@ -269,12 +269,15 @@ def _interp_prism_stack(geom, prop, loc, method, order, name, /, **kw):
     stack = geom.tetlayer(elevations)
     # The values are per triangle, per elevation, per corner; the stack's
     # vertices are per coordinate, so they are distributed onto it.
-    values = _prism_layer_values(asarray(prop.value), geom.topo.indices,
+    values = _prism_layer_values(prop.value, geom.topo.indices,
                                 _stack_coord_count(stack, elevations))
     # The stack's coordinates are one flat axis rather than a layer and a
     # coordinate --- layer `k`'s vertex `i` is `k * count + i`, which is the
     # order `_tetlayer` builds them in and `_prism_tetrahedra` reads them in.
-    values = im.mag(im.reshape(values, values.shape[:-2] + (-1,)))
+    # The stack is read by the shared simplex path, which answers in bare
+    # magnitudes, so the units are dropped here rather than carried into a
+    # multiplication that would mix registries.
+    values = im.mag(values.reshape(values.shape[:-2] + (-1,)))
     carried = stack.withprop(PRISM_STACK_NAME, values)
     where = geom.to_global(loc)
     return carried.prop(PRISM_STACK_NAME, at=where, interp=(method, order),
@@ -2757,8 +2760,16 @@ def _interp_grid(geom, prop, loc, method, order, border, /):
         # that requires a gradient, and converting would both fail and lose it.
         padded = tuple(coefficients.shape[-len(shape):])
         shifted = [(p - first[axis]) for (axis, p) in enumerate(parts)]
-        return _convolve_cells(coefficients, shifted, padded, kernel,
-                               start, count, border, normalize)
+        (res, drawn) = _convolve_cells(coefficients, shifted, padded, kernel,
+                                       start, count, border, normalize)
+        # The convolution indexed the padded coefficients, but the mask is
+        # indexed by the grid's own cells. Put each drawn index back where it
+        # came from; an index in the margin names an extended cell, which
+        # `_fold` maps to the real cell that extension stands for.
+        moved = [(tuple(_fold(index + first[axis], shape[axis], border)
+                        for (axis, index) in enumerate(indices)), active)
+                 for (indices, active) in drawn]
+        return (res, moved)
     return _convolve_cells(values, parts, shape, kernel, start, count, border,
                            normalize)
 
