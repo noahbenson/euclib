@@ -271,7 +271,8 @@ class TestDocs(TestCase):
 class TestTheDocumentationLinks(TestCase):
     '''Every page is in the contents, and every link resolves to one of them.
 
-    The pages are MyST documents, and MyST resolves a link to another page only
+    A page is either a Markdown file or a notebook: the narrative is Markdown
+    and the code apologia is notebooks. MyST resolves a link to another page only
     if that page is *in the table of contents*. One that is not is treated as a
     stray file, copied into the build under a hashed name, and linked that way
     --- so a page that exists but was never added to ``myst.yml`` is two faults
@@ -285,6 +286,9 @@ class TestTheDocumentationLinks(TestCase):
     link that fails --- it renders, and looks like a link, and goes somewhere
     useless.
     '''
+
+    #: The suffixes of the files MyST treats as pages.
+    PAGE_SUFFIXES = ('.md', '.ipynb')
 
     def _root(self, /):
         from pathlib import Path
@@ -311,8 +315,22 @@ class TestTheDocumentationLinks(TestCase):
 
     def _pages(self, /):
         root = self._root()
-        return {p for p in root.rglob('*.md')
-                if '_build' not in p.relative_to(root).parts}
+        return {p for p in root.rglob('*')
+                if p.suffix in self.PAGE_SUFFIXES
+                and not any(part in {'_build', '.ipynb_checkpoints'}
+                            for part in p.relative_to(root).parts)}
+
+    @staticmethod
+    def _text(page, /):
+        '''The prose of a page: the file, or a notebook's Markdown cells.'''
+        if page.suffix != '.ipynb':
+            return page.read_text()
+        import json
+        data = json.loads(page.read_text())
+        return '\n'.join(
+            ''.join(cell.get('source', []))
+            for cell in data.get('cells', [])
+            if cell.get('cell_type') == 'markdown')
 
     def test_every_page_is_in_the_table_of_contents(self):
         '''Which is what makes it a document rather than a stray file.'''
@@ -348,10 +366,12 @@ class TestTheDocumentationLinks(TestCase):
                      if one.startswith('api/') or one == 'api.md'}
         pattern = re.compile(r'!?\[[^\]]*\]\(([^)]+)\)')
         for page in sorted(self._pages()):
-            text = re.sub(r'```.*?```', '', page.read_text(), flags=re.S)
+            text = re.sub(r'```.*?```', '', self._text(page), flags=re.S)
             for target in pattern.findall(text):
                 (path, _, _) = target.partition('#')
-                if not path or '://' in path or not path.endswith('.md'):
+                if not path or '://' in path:
+                    continue
+                if not path.endswith(self.PAGE_SUFFIXES):
                     continue
                 resolved = (page.parent / path).resolve()
                 rel = str(resolved.relative_to(root.resolve()))

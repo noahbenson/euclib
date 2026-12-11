@@ -120,6 +120,145 @@ project:
         - file: api/euclib-utils.md
         - file: api/euclib-abc.md
 
+    - title: Code Apologia
+      children:
+        - file: apologia/00-index.ipynb
+        - file: apologia/01-overview.ipynb
+        - title: Package and Build
+          children:
+            - file: apologia/02-package-and-build.ipynb
+            - file: apologia/02-package-and-build/02.01-entry-point.ipynb
+            - file: apologia/02-package-and-build/02.02-packaging-and-build.ipynb
+        - title: Utilities and Kernels
+          children:
+            - file: apologia/03-utils.ipynb
+            - file: apologia/03-utils/03.01-kernel-core-and-dispatch.ipynb
+            - title: Pure-Python Kernels
+              children:
+                - file: apologia/03-utils/03.02-pure-kernels.ipynb
+                - file: apologia/03-utils/03.02-pure-kernels/03.02.01-arrays-measures-and-projection.ipynb
+                - file: apologia/03-utils/03.02-pure-kernels/03.02.02-segments-triangles-and-tetrahedra.ipynb
+                - file: apologia/03-utils/03.02-pure-kernels/03.02.03-prisms-bounds-and-cells.ipynb
+            - file: apologia/03-utils/03.03-hash-and-equality.ipynb
+            - file: apologia/03-utils/03.04-quadrature.ipynb
+            - file: apologia/03-utils/03.05-spatial-tree.ipynb
+            - file: apologia/03-utils/03.06-c-cell-splitting-and-box-vertices.ipynb
+            - file: apologia/03-utils/03.07-c-tetrahedron-box-region.ipynb
+            - file: apologia/03-utils/03.08-c-spatial-queries.ipynb
+        - title: Abstract Layer
+          children:
+            - file: apologia/04-abc.ipynb
+            - file: apologia/04-abc/04.01-plan-machinery.ipynb
+            - file: apologia/04-abc/04.02-topology.ipynb
+            - title: Property
+              children:
+                - file: apologia/04-abc/04.03-property.ipynb
+                - file: apologia/04-abc/04.03-property/04.03.01-property-metadata.ipynb
+                - file: apologia/04-abc/04.03-property/04.03.02-property-normalizers.ipynb
+                - file: apologia/04-abc/04.03-property/04.03.03-property-object.ipynb
+                - file: apologia/04-abc/04.03-property/04.03.04-property-copy-and-identity.ipynb
+            - title: Geometry
+              children:
+                - file: apologia/04-abc/04.04-geometry.ipynb
+                - file: apologia/04-abc/04.04-geometry/04.04.01-normalization-and-queries.ipynb
+                - file: apologia/04-abc/04.04-geometry/04.04.02-geometry-interface.ipynb
+                - file: apologia/04-abc/04.04-geometry/04.04.03-attachment-and-identity.ipynb
+                - file: apologia/04-abc/04.04-geometry/04.04.04-simplex-geometry.ipynb
+        - title: Types
+          children:
+            - file: apologia/05-types.ipynb
+            - file: apologia/05-types/05.01-topologies-and-locs.ipynb
+            - title: Geometries
+              children:
+                - file: apologia/05-types/05.02-geometries.ipynb
+                - file: apologia/05-types/05.02-geometries/05.02.01-vertex-segment-triangle-tet.ipynb
+                - title: Prism Mesh
+                  children:
+                    - file: apologia/05-types/05.02-geometries/05.02.02-prism-mesh.ipynb
+                    - file: apologia/05-types/05.02-geometries/05.02.02-prism-mesh/05.02.02.01-prism-properties-and-location.ipynb
+                - file: apologia/05-types/05.02-geometries/05.02.03-grid.ipynb
+                - file: apologia/05-types/05.02-geometries/05.02.04-constructors.ipynb
+                - file: apologia/05-types/05.02-geometries/05.02.05-views-measures-and-backends.ipynb
+            - file: apologia/05-types/05.03-transforms.ipynb
+            - title: Interpolation
+              children:
+                - file: apologia/05-types/05.04-interpolation.ipynb
+                - file: apologia/05-types/05.04-interpolation/05.04.01-dispatch-and-extrapolation.ipynb
+                - file: apologia/05-types/05.04-interpolation/05.04.02-simplex-fits.ipynb
+                - file: apologia/05-types/05.04-interpolation/05.04.03-polynomial-and-bezier.ipynb
+                - file: apologia/05-types/05.04-interpolation/05.04.04-catmull-rom.ipynb
+                - title: Gradient Estimation
+                  children:
+                    - file: apologia/05-types/05.04-interpolation/05.04.05-gradient-estimation.ipynb
+                    - file: apologia/05-types/05.04-interpolation/05.04.05-gradient-estimation/05.04.05.01-stencils-frames-and-designs.ipynb
+                    - file: apologia/05-types/05.04-interpolation/05.04.05-gradient-estimation/05.04.05.02-coordinate-derivatives.ipynb
+                - file: apologia/05-types/05.04-interpolation/05.04.06-grid-kernels.ipynb
+            - file: apologia/05-types/05.05-bsplines.ipynb
+            - title: Split-Triangle Elements
+              children:
+                - file: apologia/05-types/05.06-split-triangle-elements.ipynb
+                - file: apologia/05-types/05.06-split-triangle-elements/05.06.01-bernstein-and-c1-conditions.ipynb
+                - file: apologia/05-types/05.06-split-triangle-elements/05.06.02-edge-slopes-and-derivatives.ipynb
+                - file: apologia/05-types/05.06-split-triangle-elements/05.06.03-batched-assembly.ipynb
+            - title: Powell–Sabin
+              children:
+                - file: apologia/05-types/05.07-powell-sabin.ipynb
+                - file: apologia/05-types/05.07-powell-sabin/05.07.01-the-quadratic-patch.ipynb
+                - file: apologia/05-types/05.07-powell-sabin/05.07.02-the-split-and-the-basis.ipynb
+                - file: apologia/05-types/05.07-powell-sabin/05.07.03-piece-weights-and-position-gradients.ipynb
+        - title: Operations
+          children:
+            - file: apologia/06-ops.ipynb
+            - file: apologia/06-ops/06.01-common.ipynb
+            - file: apologia/06-ops/06.02-distance.ipynb
+            - file: apologia/06-ops/06.03-fit.ipynb
+            - file: apologia/06-ops/06.04-axes-and-boxes.ipynb
+            - file: apologia/06-ops/06.05-convex-hull.ipynb
+            - title: Booleans
+              children:
+                - file: apologia/06-ops/06.06-booleans.ipynb
+                - file: apologia/06-ops/06.06-booleans/06.06.01-polygons-planes-and-assembly.ipynb
+                - file: apologia/06-ops/06.06-booleans/06.06.02-the-operations-and-their-tests.ipynb
+            - file: apologia/06-ops/06.07-clip-and-section.ipynb
+            - title: Intersections
+              children:
+                - file: apologia/06-ops/06.08-intersections.ipynb
+                - file: apologia/06-ops/06.08-intersections/06.08.01-crossings-and-containment.ipynb
+                - file: apologia/06-ops/06.08-intersections/06.08.02-voxel-intersections-and-integration.ipynb
+                - file: apologia/06-ops/06.08-intersections/06.08.03-surfaces-segments-and-rays.ipynb
+            - file: apologia/06-ops/06.09-rasterize.ipynb
+            - file: apologia/06-ops/06.10-remesh.ipynb
+            - title: Smoothing
+              children:
+                - file: apologia/06-ops/06.11-smoothing.ipynb
+                - file: apologia/06-ops/06.11-smoothing/06.11.01-the-laplacian-and-a-step.ipynb
+                - file: apologia/06-ops/06.11-smoothing/06.11.02-smooth-and-images.ipynb
+            - file: apologia/06-ops/06.12-streamlines.ipynb
+            - file: apologia/06-ops/06.13-geodesic.ipynb
+            - file: apologia/06-ops/06.14-transfer.ipynb
+        - title: Tests and CI
+          children:
+            - file: apologia/07-tests-and-ci.ipynb
+            - file: apologia/07-tests-and-ci/07.01-suite-and-api.ipynb
+            - file: apologia/07-tests-and-ci/07.02-docs-readme-notices.ipynb
+            - file: apologia/07-tests-and-ci/07.03-ci-workflows.ipynb
+        - title: Demonstrations
+          children:
+            - file: apologia/90-demos/90.01-construct-measure-and-immutability.ipynb
+            - file: apologia/90-demos/90.02-properties-and-interpolation.ipynb
+            - file: apologia/90-demos/90.03-transforms-and-transfer.ipynb
+            - file: apologia/90-demos/90.04-distance-containment-and-intersections.ipynb
+            - file: apologia/90-demos/90.05-booleans-and-clipping.ipynb
+            - file: apologia/90-demos/90.06-grids-raster-and-streamlines.ipynb
+            - file: apologia/90-demos/90.07-smoothing-and-geodesics.ipynb
+            - file: apologia/90-demos/90.08-torch-gradients.ipynb
+            - file: apologia/90-demos/90.09-units-metadata-and-laziness.ipynb
+            - file: apologia/90-demos/90.10-c-python-parity.ipynb
+        - file: apologia/99-references.ipynb
+        - title: "Appendix: Defect and Inconsistency Register"
+          children:
+            - file: apologia/defect-register.md
+
 site:
   template: book-theme
   options:

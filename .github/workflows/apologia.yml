@@ -1,0 +1,60 @@
+################################################################################
+# apologia.yml
+#
+# GitHub Actions workflow for checking the code apologia. The checker verifies
+# that every non-empty line of first-party source, tests, scripts, and
+# configuration is quoted, and that every quote matches the file and line range
+# it cites. It is deliberately stdlib-only and read-only, so this job installs
+# no packages.
+#
+# by Noah C. Benson
+
+name: Check the Code Apologia
+
+on:
+  push:
+    branches:
+      - main
+      - dev
+    paths:
+      - docs/euclib/apologia/**
+      - docs/check_apologia.py
+      - src/**
+      - pyproject.toml
+      - setup.py
+      - MANIFEST.in
+      - .gitignore
+      - .github/workflows/**
+  pull_request:
+    paths:
+      - docs/euclib/apologia/**
+      - docs/check_apologia.py
+      - src/**
+      - pyproject.toml
+      - setup.py
+      - MANIFEST.in
+      - .gitignore
+      - .github/workflows/**
+  workflow_dispatch:
+
+jobs:
+  check-apologia:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      # The apologia is inside the documentation tree, so the checker's own
+      # inventory rule excludes `docs/**`; the notebooks are read separately
+      # from the `--apologia` path. `--strict` makes an uncovered line, a
+      # mismatched quote, or a structural warning fail the job.
+      - name: Check apologia coverage
+        run: |
+          python docs/check_apologia.py \
+            --project . \
+            --apologia docs/euclib/apologia \
+            --exclude 'docs/**' \
+            --exclude 'benchmarks/**' \
+            --strict

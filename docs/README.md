@@ -30,8 +30,15 @@ mirrors the one already used by
   structural build (one without `--execute`) render the images too.
 - `euclib/euclib_viz.py` — the single place where figures are drawn. It uses
   `k3d` when an interactive front-end is available and matplotlib otherwise.
+- `euclib/apologia/` — the **Code Apologia**: 95 notebooks that quote and
+  explain every first-party source, test, script, and configuration line, plus
+  the defect register as an appendix. The notebooks are committed with outputs
+  stripped; the demos execute during the docs build. `90-demos/figures/` holds
+  the static figures the narrative embeds.
 - `generate_api.py` — generates the API-reference pages from the library's own
   docstrings. Run it before building.
+- `check_apologia.py` — the read-only coverage checker for the apologia. It is
+  stdlib-only; see "Checking the apologia" below.
 
 ## Environment
 
@@ -46,13 +53,20 @@ conda create -n euclib python=3.11 -y
 conda activate euclib
 pip install numpy ipykernel matplotlib "jupyter-book>=2" k3d \
             pyyaml "cloudpathlib[s3,gs,azure]>=0.18,<0.26" \
-            "pint>=0.24,<0.27" "scipy>=1.8"
+            "pint>=0.24,<0.27" "torch>=2.2" "scipy>=1.8"
 pip install -e ../immlib -e ../pcollections -e ../docshare -e .. --no-deps
 python -m ipykernel install --user --name euclib --display-name "Python (euclib)"
 ```
 
-The example pages declare `name: euclib` as their kernel, so the kernelspec must
-be installed before the book is built with `--execute`.
+The example pages and the apologia demos declare `name: euclib` as their kernel,
+so the kernelspec must be installed before the book is built with `--execute`.
+
+The `docs` extra in `pyproject.toml` is the reproducible form of this
+environment: `pip install -e '.[docs]'` installs the Jupyter Book toolchain, the
+plotting stack, `docshare`, and the `pint` and `torch` the apologia demos use
+for units and gradients. The manual command above lists the same packages
+because the local `immlib`, `pcollections`, and `docshare` checkouts are
+installed separately.
 
 ## Building
 
@@ -61,7 +75,7 @@ conda activate euclib
 python docs/generate_api.py          # regenerate the API reference
 cd docs/euclib
 jupyter-book build --html            # structural build (no execution)
-jupyter-book build --html --execute  # full build: runs the example pages
+jupyter-book build --html --execute  # full build: runs the examples and demos
 ```
 
 The HTML lands in `docs/euclib/_build/html`. To view it:
@@ -69,6 +83,25 @@ The HTML lands in `docs/euclib/_build/html`. To view it:
 ```bash
 python3 -m http.server -d docs/euclib/_build/html 8000
 ```
+
+## Checking the apologia
+
+The apologia must quote every non-empty line of first-party source, tests,
+scripts, and configuration, and each quote must match the line range in its
+marker. Run the checker from the repository root:
+
+```bash
+python docs/check_apologia.py \
+  --project . \
+  --apologia docs/euclib/apologia \
+  --exclude 'docs/**' --exclude 'benchmarks/**' --strict
+```
+
+`docs/**` is excluded from project-source coverage because that is where the
+apologia itself lives; the `--apologia` path is read separately. `--strict`
+turns uncovered lines, mismatched quotes, and structural warnings into a
+failure. The GitHub Actions workflow `apologia.yml` runs the same command on
+pushes and pull requests that touch the notebooks or any quoted file.
 
 ## API style in the examples
 
