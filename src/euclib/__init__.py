@@ -32,7 +32,10 @@ from __future__ import annotations
 from importlib import reload
 from sys import modules
 
-from ._version import version as __version__
+# The ``immlib.Version`` object is public for its components and its
+# ``.tuple``; ``__version__`` is the string form that tools expect.
+from ._version import version
+__version__ = str(version)
 
 
 # Submodules #################################################################
@@ -159,7 +162,7 @@ def reload_euclib():
 # Exports ####################################################################
 
 __all__ = (
-    '__version__',
+    '__version__', 'version',
     'utils', 'abc', 'types', 'ops',
     'submodules', 'reload_euclib',
     'using_c_extension', 'backend_error',
