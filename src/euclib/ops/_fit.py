@@ -37,13 +37,12 @@ determined --- a line through a single point, a plane through collinear points
 
 from __future__ import annotations
 
-from .._init import is_tensor as _is_tensor
-
 from ._common import points_of as _points_of
 
 from numpy import abs as npabs, finfo, inexact, issubdtype
 
 from immlib import math as imath
+from immlib.util._numeric import torch as _torch
 
 
 
@@ -119,7 +118,7 @@ def _decomposed(bare, /):
 
 def _eps(like, /):
     '''The machine epsilon of a value's floating-point type.'''
-    if _is_tensor(like):
+    if _torch.is_tensor(like):
         from torch import finfo as torch_finfo
         return float(torch_finfo(like.dtype).eps)
     dtype = getattr(like, 'dtype', None)
@@ -136,12 +135,12 @@ def _scalar(x, /):
     caller can differentiate: reading them must not warn about cutting the
     graph, and the directions the decision is applied to keep theirs.
     '''
-    return float(x.detach()) if _is_tensor(x) else float(x)
+    return float(x.detach()) if _torch.is_tensor(x) else float(x)
 
 
 def _absmax(x, /):
     '''The largest absolute value, as a Python float.'''
-    if _is_tensor(x):
+    if _torch.is_tensor(x):
         return float(x.detach().abs().max())
     return float(npabs(x).max())
 
@@ -166,7 +165,7 @@ def _sign_of(vector, /):
         ``1.0`` if the vector is already oriented, ``-1.0`` if it must be
         negated.
     '''
-    magnitudes = vector.abs() if _is_tensor(vector) else npabs(vector)
+    magnitudes = vector.abs() if _torch.is_tensor(vector) else npabs(vector)
     index = int(magnitudes.argmax())
     return 1.0 if _scalar(vector[index]) >= 0.0 else -1.0
 

@@ -37,7 +37,7 @@ from euclib.abc import (
     QUANTITATIVE, QUALITATIVE,
     normalize_backend, normalize_vartype, normalize_interp, normalize_extrap,
     normalize_null, normalize_mask)
-from euclib._init import checktorch
+from immlib.util._numeric import torch as _torch
 
 
 # Tests ######################################################################
@@ -53,7 +53,7 @@ class TestNormalizers(TestCase):
             with self.assertRaises(ValueError):
                 normalize_backend(bad)
 
-    @skipUnless(checktorch() is None, 'torch is installed here')
+    @skipUnless(not _torch.is_installed(), 'torch is installed here')
     def test_normalize_backend_requires_torch(self):
         with self.assertRaises(ValueError):
             normalize_backend('torch')
@@ -231,9 +231,9 @@ class TestProperty(TestCase):
         p = Property(v, (5,))
         self.assertIs(p.value, v)
 
-    @skipUnless(checktorch() is not None, 'torch is not installed')
+    @skipUnless(_torch.is_installed(), 'torch is not installed')
     def test_backend_converts(self):
-        torch = checktorch()
+        torch = _torch
         p = Property(zeros(5), (5,), backend='torch')
         self.assertIsInstance(p.value, torch.Tensor)
         q = Property(torch.zeros(5), (5,), backend='numpy')

@@ -287,8 +287,8 @@ class TestArgumentsTheGateDeclines(TestCase):
     '''
 
     def setUp(self):
-        from euclib._init import checktorch
-        if checktorch() is None:
+        from immlib.util._numeric import torch as _torch
+        if not _torch.is_installed():
             self.skipTest('torch is not installed')
         import torch
         self.torch = torch

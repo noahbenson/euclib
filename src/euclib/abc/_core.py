@@ -42,8 +42,10 @@ from immlib.workflow import calc, plantype, planobject
 
 from pcollections import ldict
 
+from immlib.util._numeric import torch as _torch
+
 from ..utils import content_hash, values_equal
-from .._init import backend_names, checktorch
+from .._init import backend_names
 
 
 # Metaclass ##################################################################
@@ -91,7 +93,7 @@ def normalize_backend(backend, /):
         raise ValueError(
             f"invalid backend: {backend!r}; expected one of"
             f" {backend_names} or None")
-    if backend == 'torch' and checktorch() is None:
+    if backend == 'torch' and not _torch.is_installed():
         raise ValueError(
             "the 'torch' backend was requested, but PyTorch is not installed")
     return backend

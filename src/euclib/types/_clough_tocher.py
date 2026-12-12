@@ -41,13 +41,12 @@ once the basis is in hand.
 
 from __future__ import annotations
 
-from .._init import is_tensor as _is_tensor
-
 from math import factorial
 
 import immlib.math as im
 from ._shared import neighbours_of, zeros_of as _zeros_of
 from immlib import to_array
+from immlib.util._numeric import torch as _torch
 from numpy import (
     array, arange, asarray, broadcast_to, concatenate, einsum,
     empty, eye, linalg, ones, pad, stack, where, zeros)
@@ -158,7 +157,7 @@ def gradient(controls, corners, w, /):
     # the element's conditions, and dispatch through immlib costs more than the
     # two-by-two it is dispatching.
     two = directional(controls, w, 1)
-    if not (_is_tensor(corners) or _is_tensor(two)):
+    if not (_torch.is_tensor(corners) or _torch.is_tensor(two)):
         along = array([corners[:, 1] - corners[:, 0],
                        corners[:, 2] - corners[:, 0]]).T
         wanted = stack([two, directional(controls, w, 2)], axis=-1)
@@ -184,7 +183,7 @@ def _stacked(values, /):
     fifty times per basis, and a quantity wrapped and unwrapped on each of them
     is most of what the array path would otherwise pay for this.
     """
-    if any(_is_tensor(one) for one in values):
+    if any(_torch.is_tensor(one) for one in values):
         return im.mag(im.stack(values))
     return asarray(values)
 
@@ -192,7 +191,7 @@ def _stacked(values, /):
 
 def _difference(one, two, /):
     """``one - two``, in whichever backend the arguments are."""
-    if _is_tensor(one) or _is_tensor(two):
+    if _torch.is_tensor(one) or _torch.is_tensor(two):
         return im.mag(im.subtract(one, two))
     return one - two
 
@@ -204,7 +203,7 @@ def _dot(one, two, /):
     `_stacked` is: this is the innermost expression of the element's conditions
     and is evaluated once per control per row.
     """
-    if _is_tensor(one) or _is_tensor(two):
+    if _torch.is_tensor(one) or _torch.is_tensor(two):
         return im.mag(im.sum(im.multiply(one, two), axis=-1))
     return asarray(one) @ asarray(two)
 
@@ -225,7 +224,7 @@ def _placed(values, piece, /):
     numpy.
     """
     raw = im.mag(values)
-    if not _is_tensor(raw):
+    if not _torch.is_tensor(raw):
         row = zeros(30)
         row[piece * 10:(piece + 1) * 10] = raw
         return row
@@ -247,7 +246,7 @@ def _corners(triangle, k, /):
     # holding one that requires a gradient has no numpy array to reach --- and
     # numpy for an array, because this is called six hundred times per basis and
     # immlib wraps a quantity on each of them.
-    if not _is_tensor(triangle):
+    if not _torch.is_tensor(triangle):
         return array([triangle[:, a], triangle[:, b],
                       triangle.mean(axis=1)]).T
     return im.mag(im.stack([triangle[:, a], triangle[:, b],
@@ -344,7 +343,7 @@ def _c1(triangle, samples=_C1_SAMPLES, /):
             for component in range(triangle.shape[0]):
                 # Two pieces reach this row, so it is their two placements
                 # added rather than written one after the other into one array.
-                tensor = _is_tensor(triangle)
+                tensor = _torch.is_tensor(triangle)
                 parts = []
                 for (piece, sign) in ((k, 1.0), (other, -1.0)):
                     w = _weights_on_edge(piece, vertex, s)
@@ -1368,7 +1367,7 @@ def basis_many(triangles, /):
     pseudo-inverses against one (53, 30) solve.
     """
     m = triangles.shape[0]
-    if _is_tensor(triangles):
+    if _torch.is_tensor(triangles):
         # One triangle at a time for a tensor: the batched build is numpy's
         # arithmetic throughout, and Clough-Tocher refuses a tensor's
         # coordinates before it reaches here. This keeps the single-triangle
@@ -1524,7 +1523,7 @@ def edge_data_many(coords, indices, mean, stacked, /):
     # numbers; and then the average over the triangles sharing each edge.
     per_edge = im.mag(im.einsum('mew,mwc->mec', blocks[:, :, :9], numbers))
     flat = im.mag(im.reshape(per_edge, (triangles * 3, width)))
-    if not _is_tensor(flat):
+    if not _torch.is_tensor(flat):
         # The averaging is sparse and the numbers are dense, so NumPy does the
         # product directly; torch is not needed on the array path at all.
         return (mean @ flat).T

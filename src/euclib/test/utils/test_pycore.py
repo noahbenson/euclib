@@ -24,7 +24,7 @@ from euclib.utils import (closest_simplex, face_weights,
                           triangle_box_polygon, unique_columns)
 from numpy.random import default_rng
 
-from euclib._init import checktorch
+from immlib.util._numeric import torch as _torch
 from euclib.utils import _pycore as python_kernel
 from euclib.utils._core import using_c_extension
 
@@ -99,9 +99,9 @@ class TestSimplexMeasures(TestCase):
     '''
 
     def _torch(self):
-        if checktorch() is None:                             # pragma: no cover
+        if not _torch.is_installed():                        # pragma: no cover
             self.skipTest("torch is not installed")
-        return checktorch()
+        return _torch
 
     #: A unit segment, a unit right triangle, and the standard tetrahedron.
     SEGMENT = array([[0., 3.], [0., 0.]])

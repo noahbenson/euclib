@@ -16,7 +16,7 @@ from unittest import TestCase, skipUnless
 from numpy import array, zeros
 
 from euclib.utils import content_hash, values_equal
-from euclib._init import checktorch
+from immlib.util._numeric import torch as _torch
 
 
 # Tests ######################################################################
@@ -68,18 +68,18 @@ class TestContentHash(TestCase):
         self.assertEqual(content_hash(a), content_hash(b))
         self.assertNotEqual(content_hash(a), content_hash(c))
 
-    @skipUnless(checktorch() is not None, 'torch is not installed')
+    @skipUnless(_torch.is_installed(), 'torch is not installed')
     def test_tensors(self):
-        torch = checktorch()
+        torch = _torch
         a = torch.zeros((2, 2))
         b = torch.zeros((2, 2))
         c = torch.ones((2, 2))
         self.assertEqual(content_hash(a), content_hash(b))
         self.assertNotEqual(content_hash(a), content_hash(c))
 
-    @skipUnless(checktorch() is not None, 'torch is not installed')
+    @skipUnless(_torch.is_installed(), 'torch is not installed')
     def test_tensors_in_mappings(self):
-        torch = checktorch()
+        torch = _torch
         a = {'p': torch.zeros((2, 2))}
         b = {'p': torch.zeros((2, 2))}
         self.assertEqual(content_hash(a), content_hash(b))

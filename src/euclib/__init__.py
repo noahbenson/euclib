@@ -2,28 +2,33 @@
 ###############################################################################
 # euclib/__init__.py
 #
-# AI-ASSISTANCE NOTICE
-# This file was written with AI assistance and has not yet been carefully
-# reviewed by a human. Verify behaviour against the tests.
-'''``euclib``: a library for tracking data associated with 2D/3D Euclidean space.
+# AI-ASSISTANCE NOTICE [REVIEWED]
+# This file was written with AI assistance, but it has been carefully checked
+# and edited by the library's author. (2026-12-10)
+
+'''``euclib``: a library for tracking data in 2D/3D Euclidean space.
 
 ``euclib`` represents spatial data such as point clouds, paths, triangle and
 tetrahedral meshes, grid images, and prisms; attaches user-defined properties
-to those objects; and provides operations for transforming, interpolating,
-and measuring them. Its data structures are immutable and lazily computed,
-built on the ``immlib`` and ``pcollections`` libraries, and its numeric
-operations work with both NumPy arrays and PyTorch tensors.
+to those objects; and provides operations for transforming, interpolating, and
+measuring them. Its data structures are immutable and lazily computed, built on
+the ``immlib`` and ``pcollections`` libraries, and its numeric operations work
+with both NumPy arrays and PyTorch tensors as well as Pint units.
 
 The primary entry points are the abstract types in ``euclib.abc`` and the
 concrete geometric types in ``euclib.types``, both of which are also imported
-here: ``euclib.Grid`` and ``euclib.grid`` work as well as
-``euclib.types.Grid`` does. The constructors --- ``euclib.points``,
+here. For example, ``euclib.Grid`` and ``euclib.types.Grid`` are the same type,
+and it inherits from the `euclib.Geometry` type, which is the same as
+`euclib.abc.Geometry`. Additional constructor functions---``euclib.points``,
 ``euclib.segpath``, ``euclib.trimesh``, ``euclib.tetmesh``,
-``euclib.prismmesh``, and ``euclib.grid`` --- build an object's topology for it,
-so that a mesh needs only coordinates and corners. The operations are here too:
-``euclib.distance``, ``euclib.geodesic``, ``euclib.contains``, and the
-intersections, with the tools they are built from in ``euclib.ops``.
+``euclib.prismmesh``, and ``euclib.grid``---are intended as the public
+entrypoints to these types. Each builds an object's topology for it, so that,
+for example, the `trimesh` function needs only coordinates and corners. The
+operation functions are also included in the `euclib` namespace:
+``euclib.distance``, ``euclib.geodesic``, ``euclib.contains``, etc.  The tools
+these operations are built from can be found in ``euclib.ops``.
 '''
+
 
 # Dependencies ###############################################################
 
@@ -67,34 +72,58 @@ submodules = (
 # as well as into their own subpackages, so that the library can be used
 # without remembering which subpackage each name lives in.
 from .abc import (
-    Geometry, SimplexGeometry, Topology, SimplexTopology, Property,
-    is_geometry, is_simplex_geometry, is_topology, is_simplex_topology,
-    is_loc, is_property)
+    Geometry, SimplexGeometry,
+    Topology, SimplexTopology,
+    Property,
+    is_geometry, is_simplex_geometry,
+    is_topology, is_simplex_topology,
+    is_loc,
+    is_property)
 from .types import (
-    VertexSet, SegPath, TriMesh, TetMesh, PrismMesh, Grid,
-    VertexTopology, SegTopology, TriTopology, TetTopology, PrismTopology,
-    GridTopology,
-    VertexLoc, SegLoc, TriLoc, TetLoc, PrismLoc, GridLoc1, GridLoc2, GridLoc3,
-    points, segpath, trimesh, tetmesh, prismmesh, grid)
+    VertexSet, VertexTopology, VertexLoc, points,
+    SegPath,   SegTopology,    SegLoc,    segpath,
+    TriMesh,   TriTopology,    TriLoc,    trimesh,
+    TetMesh,   TetTopology,    TetLoc,    tetmesh,
+    PrismMesh, PrismTopology,  PrismLoc,  prismmesh,
+    Grid,      GridTopology,   GridLoc1, GridLoc2, GridLoc3, grid)
 # The operations answer the questions a caller has about geometries --- how far
 # apart they are, where they meet --- and are imported here for the same reason.
 # The tools those operations are built from (``positions_of``,
 # ``tolerance_of``) and the ones whose names would not stand on their own
 # (``sample``, ``transfer``) stay in ``euclib.ops``.
 from .ops import (
-    boolean_difference, boolean_intersection, boolean_union, clip, contains,
-    convex_hull, distance, fit_line, fit_plane, geodesic, integrate,
+    boolean_difference,
+    boolean_intersection,
+    boolean_union,
+    clip,
+    contains,
+    convex_hull,
+    distance,
+    fit_line,
+    fit_plane,
+    geodesic,
+    integrate,
     mesh_intersections,
-    merge_colinear, minimum_volume_bounding_box, nearest,
-    oriented_bounding_box, path_crossings, path_intersections, principal_axes,
-    rasterize, section, separation, smooth, streamlines, subdivide,
-    voxel_intersections, voxel_surface_intersections)
+    merge_colinear,
+    minimum_volume_bounding_box,
+    nearest,
+    oriented_bounding_box,
+    path_crossings,
+    path_intersections,
+    principal_axes,
+    rasterize,
+    section,
+    separation,
+    smooth,
+    streamlines,
+    subdivide,
+    voxel_intersections,
+    voxel_surface_intersections)
 
 #: The public modules, shallowest first. A name that appears in more than one
 #: of them belongs to the shallowest.
 _PUBLIC_MODULES = (
     'euclib', 'euclib.abc', 'euclib.types', 'euclib.utils', 'euclib.ops')
-
 
 def _resolve_public_modules():
     '''Names the shallowest public module as the source of each public object.
@@ -119,8 +148,9 @@ def _resolve_public_modules():
                 continue
             source = getattr(obj, '__module__', None)
             # Only what this library defines in a private module is renamed.
-            if (isinstance(source, str) and source.startswith('euclib.')
-                    and source.rsplit('.', 1)[-1].startswith('_')):
+            if (isinstance(source, str)
+                and source.startswith('euclib.')
+                and source.rsplit('.', 1)[-1].startswith('_')):
                 obj.__module__ = module_name
 
 

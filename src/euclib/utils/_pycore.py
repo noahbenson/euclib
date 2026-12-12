@@ -33,8 +33,6 @@ from math import atan2
 
 from immlib import is_numeric, math as imath, quant
 
-from .._init import checktorch
-
 
 # Predicates #################################################################
 

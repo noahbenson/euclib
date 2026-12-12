@@ -146,10 +146,12 @@ class TestTheShapeOfACalc(TestCase):
         import euclib
         root = pathlib.Path(euclib.__file__).parent
         for path in sorted(root.rglob('*.py')):
+            if not path.is_file():
+                continue
             if pathlib.Path('test') in path.relative_to(root).parents:
                 continue
             try:
-                tree = ast.parse(path.read_text())
+                tree = ast.parse(path.read_text(encoding='utf-8'))
             except SyntaxError:                     # pragma: no cover
                 continue
             for node in ast.walk(tree):

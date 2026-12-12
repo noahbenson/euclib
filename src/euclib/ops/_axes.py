@@ -44,10 +44,10 @@ from numpy import (
 from numpy.linalg import det
 
 from immlib import math as imath, to_array
+from immlib.util._numeric import torch as _torch
 
 from ._fit import (
-    _absmax, _checked, _decomposed, _eps, _is_tensor, _points_of, _scalar,
-    _sign_of)
+    _absmax, _checked, _decomposed, _eps, _points_of, _scalar, _sign_of)
 from ._hull import _Flat, _bare, _closed, _flat, _quickhull, _tolerance
 
 
@@ -67,7 +67,7 @@ def _with_units(value, points, /):
 
 def _stacked(columns, signs, /):
     '''Stacks signed columns into a matrix of either backend.'''
-    if _is_tensor(columns[0]):
+    if _torch.is_tensor(columns[0]):
         from torch import stack as stack_tensors
         return stack_tensors([c * s for (c, s) in zip(columns, signs)], dim=1)
     from numpy import stack as stack_arrays
@@ -107,7 +107,7 @@ def _framed(u, dim, /):
 
 def _ranges(values, /):
     '''The smallest and largest value in each row, for either backend.'''
-    if _is_tensor(values):
+    if _torch.is_tensor(values):
         return (values.amin(axis=1), values.amax(axis=1))
     return (values.min(axis=1), values.max(axis=1))
 

@@ -304,13 +304,13 @@ class TestTheDocumentationLinks(TestCase):
             if isinstance(one, dict):
                 yield from self._listed(one.get('children'))
                 if 'file' in one:
-                    yield str(Path(one['file']))
+                    yield Path(one['file']).as_posix()
             else:
-                yield str(Path(one))
+                yield Path(one).as_posix()
 
     def _contents(self, /):
         import yaml
-        config = yaml.safe_load((self._root() / 'myst.yml').read_text())
+        config = yaml.safe_load((self._root() / 'myst.yml').read_text(encoding='utf-8'))
         return set(self._listed(config['project']['toc']))
 
     def _pages(self, /):
@@ -324,9 +324,9 @@ class TestTheDocumentationLinks(TestCase):
     def _text(page, /):
         '''The prose of a page: the file, or a notebook's Markdown cells.'''
         if page.suffix != '.ipynb':
-            return page.read_text()
+            return page.read_text(encoding='utf-8')
         import json
-        data = json.loads(page.read_text())
+        data = json.loads(page.read_text(encoding='utf-8'))
         return '\n'.join(
             ''.join(cell.get('source', []))
             for cell in data.get('cells', [])
@@ -336,7 +336,7 @@ class TestTheDocumentationLinks(TestCase):
         '''Which is what makes it a document rather than a stray file.'''
         root = self._root()
         listed = self._contents()
-        on_disk = {str(p.relative_to(root)) for p in self._pages()}
+        on_disk = {p.relative_to(root).as_posix() for p in self._pages()}
         # The API-reference pages and the index are written by
         # docs/generate_api.py during the build, so they are named in the
         # contents and absent from a fresh checkout.
@@ -374,8 +374,8 @@ class TestTheDocumentationLinks(TestCase):
                 if not path.endswith(self.PAGE_SUFFIXES):
                     continue
                 resolved = (page.parent / path).resolve()
-                rel = str(resolved.relative_to(root.resolve()))
-                with self.subTest(page=str(page.relative_to(root)),
+                rel = resolved.relative_to(root.resolve()).as_posix()
+                with self.subTest(page=page.relative_to(root).as_posix(),
                                   links_to=target):
                     if not resolved.exists() and rel in generated:
                         continue
@@ -400,7 +400,7 @@ class TestTheAIWarning(TestCase):
         here = pathlib.Path(__file__).resolve().parents[3] / 'docs' / 'euclib'
         if not here.exists():
             self.skipTest("the docs checkout is not present")
-        return {str(p.relative_to(here)): p
+        return {p.relative_to(here).as_posix(): p
                 for p in here.rglob('*.md') if '_build' not in p.parts}
 
     def test_every_page_warns(self):
@@ -410,7 +410,7 @@ class TestTheAIWarning(TestCase):
             if rel in self.EXEMPT:
                 continue
             with self.subTest(page=rel):
-                text = path.read_text()
+                text = path.read_text(encoding='utf-8')
                 self.assertIn('written with AI assistance', text,
                               f"{rel} does not say it was written with AI"
                               f" assistance")

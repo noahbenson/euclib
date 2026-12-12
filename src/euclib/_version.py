@@ -2,9 +2,10 @@
 ###############################################################################
 # euclib/_version.py
 #
-# AI-ASSISTANCE NOTICE
-# This file was written with AI assistance and has not yet been carefully
-# reviewed by a human. Verify behaviour against the tests.
+# AI-ASSISTANCE NOTICE [REVIEWED]
+# This file was written with AI assistance, but it has been carefully checked
+# and edited by the library's author. (2026-12-10)
+
 '''Exposes the installed version of ``euclib`` as an ``immlib.Version``.'''
 
 # Dependencies ###############################################################

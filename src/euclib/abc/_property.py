@@ -60,9 +60,9 @@ from numpy import (
 from pcollections import lazy
 
 from immlib import to_array, to_tensor, is_quant, quant
+from immlib.util._numeric import torch as _torch
 
-from .._init import (
-    default_quantitative_interp, is_tensor as _is_tensor)
+from .._init import default_quantitative_interp
 from ._core import (
     planobject, calc, normalize_backend, planobject_eq, planobject_hash)
 
@@ -705,7 +705,7 @@ def convert_value(value, backend, dtype, detach, /):
     elif dtype is None:
         # No conversion is requested; leave the value exactly as it was given.
         return value
-    elif _is_tensor(value):
+    elif _torch.is_tensor(value):
         return to_tensor(value, dtype=dtype)
     return to_array(value, dtype=dtype, detach=detach)
 

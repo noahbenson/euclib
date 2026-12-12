@@ -43,13 +43,12 @@ twice the largest eigenvalue's reciprocal, which the mesh decides.
 
 from __future__ import annotations
 
-from .._init import is_tensor as _is_tensor
-
 from numpy import (add, arange, asarray, broadcast_to, concatenate, isin,
                    maximum, minimum, ones, sort, sqrt, unique, where, zeros)
 from scipy.sparse import coo_matrix
 
 from immlib import math as imath, to_array
+from immlib.util._numeric import torch as _torch
 
 from ..abc import SimplexGeometry
 from ..utils import simplex_measures
@@ -238,7 +237,7 @@ def _pack_corners(corners, size, /):
 
 def _operator(matrix, like, /):
     '''A sparse operator, on the backend and in the dtype of `like`.'''
-    if not _is_tensor(like):
+    if not _torch.is_tensor(like):
         return matrix
     import torch
     return torch.as_tensor(asarray(matrix.todense()), dtype=like.dtype,
@@ -247,7 +246,7 @@ def _operator(matrix, like, /):
 
 def _clone(values, /):
     '''A copy, spelled the backend's way.'''
-    return values.clone() if _is_tensor(values) else values.copy()
+    return values.clone() if _torch.is_tensor(values) else values.copy()
 
 
 def _solve(matrix, right, /):
@@ -263,9 +262,9 @@ def _solve(matrix, right, /):
     squared rather than its nonzeros --- the one place the two backends differ
     in more than a type.
     '''
-    if _is_tensor(right):
+    if _torch.is_tensor(right):
         import torch
-        dense = (matrix if _is_tensor(matrix)
+        dense = (matrix if _torch.is_tensor(matrix)
                  else torch.as_tensor(asarray(matrix.todense()),
                                       dtype=right.dtype,
                                       device=right.device))
@@ -312,7 +311,7 @@ def _smooth_values(values, coords, indices, /, loglambda=0.0,
         The smoothed values, shaped as the input was.
     '''
     from math import exp
-    backend = _is_tensor(values)
+    backend = _torch.is_tensor(values)
     if not backend:
         values = asarray(values, dtype='float64')
     # The channels lead and the vertices trail, so the arithmetic is done on
@@ -361,7 +360,7 @@ def _named(values, /):
     while arrays and lists are not. A torch tensor is hashable by identity, so
     tensors are excluded before the test rather than relying on it.
     '''
-    if _is_tensor(values):
+    if _torch.is_tensor(values):
         return False
     try:
         hash(values)
@@ -377,7 +376,7 @@ def _units(value, /):
 
 def _bare(value, /):
     '''A value's numbers without its units, keeping a tensor's graph.'''
-    if _is_tensor(value):
+    if _torch.is_tensor(value):
         return value
     return to_array(imath.mag(value), detach=True)
 

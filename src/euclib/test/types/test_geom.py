@@ -353,10 +353,10 @@ class TestTorchBackend(TestCase):
     '''The Torch backend, including the gradients ``euclib`` must preserve.'''
 
     def setUp(self):
-        from euclib._init import checktorch
-        if checktorch() is None:
+        from immlib.util._numeric import torch as _torch
+        if not _torch.is_installed():
             self.skipTest('torch is not installed')
-        self.torch = checktorch()
+        self.torch = _torch
 
     def test_coordinates_are_converted_to_the_backend(self):
         t = self.torch
