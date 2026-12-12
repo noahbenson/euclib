@@ -262,15 +262,17 @@ project:
 site:
   template: book-theme
   options:
-    # The library logo in the header and the browser tab. Both are set: the
-    # theme uses `logo` for the page and `favicon` for the tab, and leaving
-    # either out would keep MyST's own mark in that position. The favicon is
-    # an ICO rasterized from the light variant of the SVG, because the theme
-    # copies `favicon` to `favicon.ico` unchanged and an SVG is not a valid
-    # icon in that slot.
+    # The library logo in the header and the browser tab. The theme swaps
+    # `logo` and `logo_dark` with its own light/dark toggle, so each file
+    # carries one variant: an SVG loaded through `<img>` cannot see the page's
+    # theme class, and a `prefers-color-scheme` media query would follow the
+    # operating system instead of that toggle. The favicon is an ICO
+    # rasterized from the light variant, because the theme copies `favicon` to
+    # `favicon.ico` unchanged and an SVG is not a valid icon in that slot.
     logo: euclib-logo.svg
+    logo_dark: euclib-logo-dark.svg
     favicon: favicon.ico
     # The text in the header bar, beside the menu button. Without it the theme
     # shows its own name --- the built page comes out with `Made with MyST` in
     # the home link --- which is what this replaces.
-    logo_text: euclib
+    logo_text: Euclidean Geometry in Python

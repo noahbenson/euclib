@@ -1,15 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="216" height="216" viewBox="0 0 216 216" role="img" aria-labelledby="euclib-title">
-<title id="euclib-title">euclib logo, light and dark variants</title>
-<style>
-  :root { color-scheme: light dark; }
-  .euclib-light { display: inline; }
-  .euclib-dark { display: none; }
-  @media (prefers-color-scheme: dark) {
-    .euclib-light { display: none; }
-    .euclib-dark { display: inline; }
-  }
-</style>
+<title id="euclib-title">euclib logo</title>
 <defs>
 <g>
 <g id="glyph-0-0">
@@ -35,7 +26,7 @@
 <path clip-rule="nonzero" d="M 40.128906 107 L 175.871094 107 L 175.871094 109 L 40.128906 109 Z M 40.128906 107 "/>
 </clipPath>
 </defs>
-<g class="euclib-light">
+<g>
 <path fill-rule="nonzero" fill="rgb(83.529663%, 83.529663%, 83.529663%)" fill-opacity="1" d="M 108.082031 190.960938 L 121.144531 108.761719 L 174.78125 108.464844 Z M 108.082031 190.960938 "/>
 <path fill-rule="nonzero" fill="rgb(33.724976%, 75.686646%, 100%)" fill-opacity="1" d="M 107.917969 190.960938 L 94.855469 108.761719 L 41.21875 108.464844 Z M 107.917969 190.960938 "/>
 <path fill-rule="nonzero" fill="rgb(83.529663%, 83.529663%, 83.529663%)" fill-opacity="1" d="M 108.082031 25.039062 L 121.144531 107.238281 L 174.78125 107.535156 Z M 108.082031 25.039062 "/>
@@ -45,22 +36,6 @@
 </g>
 <path fill-rule="nonzero" fill="rgb(100%, 100%, 100%)" fill-opacity="0.8153" d="M 15.234375 144.140625 L 200.765625 144.140625 L 200.765625 83.964844 L 15.234375 83.964844 Z M 15.234375 144.140625 "/>
 <g fill="rgb(0%, 0%, 0%)" fill-opacity="1">
-<use xlink:href="#glyph-0-0" x="16.468" y="128.95158"/>
-<use xlink:href="#glyph-0-1" x="53.932" y="128.95158"/>
-<use xlink:href="#glyph-0-2" x="92.404" y="128.95158"/>
-<use xlink:href="#glyph-0-3" x="129.868" y="128.95158"/>
-<use xlink:href="#glyph-0-4" x="148.628" y="128.95158"/>
-<use xlink:href="#glyph-0-5" x="167.388" y="128.95158"/>
-</g>
-</g>
-<g class="euclib-dark">
-<path fill-rule="nonzero" fill="rgb(36.862183%, 36.862183%, 36.862183%)" fill-opacity="1" d="M 108.082031 190.960938 L 121.144531 108.761719 L 174.78125 108.464844 Z M 108.082031 190.960938 "/>
-<path fill-rule="nonzero" fill="rgb(0%, 46.273804%, 72.941589%)" fill-opacity="1" d="M 107.917969 190.960938 L 94.855469 108.761719 L 41.21875 108.464844 Z M 107.917969 190.960938 "/>
-<path fill-rule="nonzero" fill="rgb(36.862183%, 36.862183%, 36.862183%)" fill-opacity="1" d="M 108.082031 25.039062 L 121.144531 107.238281 L 174.78125 107.535156 Z M 108.082031 25.039062 "/>
-<path fill-rule="nonzero" fill="rgb(0%, 46.273804%, 72.941589%)" fill-opacity="1" d="M 107.917969 25.039062 L 94.855469 107.238281 L 41.21875 107.535156 Z M 107.917969 25.039062 "/>
-<path fill="none" stroke-width="2" stroke-linecap="butt" stroke-linejoin="miter" stroke="rgb(0%, 0%, 0%)" stroke-opacity="1" stroke-miterlimit="4" d="M 0.00083625 0 L 133.743024 0 " transform="matrix(1, 0, 0, 1, 41.12807, 108)"/>
-<path fill-rule="nonzero" fill="rgb(0%, 0%, 0%)" fill-opacity="0.7" d="M 15.234375 144.140625 L 200.765625 144.140625 L 200.765625 83.964844 L 15.234375 83.964844 Z M 15.234375 144.140625 "/>
-<g fill="rgb(100%, 100%, 100%)" fill-opacity="1">
 <use xlink:href="#glyph-0-0" x="16.468" y="128.95158"/>
 <use xlink:href="#glyph-0-1" x="53.932" y="128.95158"/>
 <use xlink:href="#glyph-0-2" x="92.404" y="128.95158"/>
