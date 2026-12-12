@@ -81,6 +81,19 @@ jobs:
           # `||` is a pipeline chain in PowerShell 7 as it is in bash, so the
           # fallback works in either.
           pip install --prefer-binary 'torch >= 2.2' || echo "torch has no wheel here; the tests that need it will skip"
+      - name: Pair Intel macOS's torch with a NumPy it can convert
+        if: matrix.os == 'macos-15-intel'
+        # PyTorch published no x86_64 macOS wheel after 2.2.2, so this runner
+        # gets 2.2.2 however new the requested minimum is; that release predates
+        # NumPy 2, whose runtime its array conversion does not support
+        # (``Tensor.numpy`` raises "Numpy is not available" and scalars cannot
+        # be inferred). Installing a NumPy 1.x runtime restores the tensor
+        # tests. A Python with a wheel for neither gets nothing from the
+        # command, and the torch tests skip as they do elsewhere without a
+        # wheel.
+        shell: bash
+        run: |
+          pip install --prefer-binary 'numpy < 2' || echo "torch has no usable wheel here; the tests that need it will skip"
       - name: Check the backend
         shell: python
         run: |
