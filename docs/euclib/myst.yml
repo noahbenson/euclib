@@ -262,6 +262,14 @@ project:
 site:
   template: book-theme
   options:
+    # The library logo in the header and the browser tab. Both are set: the
+    # theme uses `logo` for the page and `favicon` for the tab, and leaving
+    # either out would keep MyST's own mark in that position. The favicon is
+    # an ICO rasterized from the light variant of the SVG, because the theme
+    # copies `favicon` to `favicon.ico` unchanged and an SVG is not a valid
+    # icon in that slot.
+    logo: euclib-logo.svg
+    favicon: favicon.ico
     # The text in the header bar, beside the menu button. Without it the theme
     # shows its own name --- the built page comes out with `Made with MyST` in
     # the home link --- which is what this replaces.

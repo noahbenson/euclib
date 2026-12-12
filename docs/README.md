@@ -30,6 +30,10 @@ mirrors the one already used by
   structural build (one without `--execute`) render the images too.
 - `euclib/euclib_viz.py` — the single place where figures are drawn. It uses
   `k3d` when an interactive front-end is available and matplotlib otherwise.
+- `euclib/euclib-logo.svg` — the header logo, with light and dark variants
+  selected by `prefers-color-scheme`. `euclib/favicon.ico` is rasterized from
+  its light variant for the browser tab; the theme serves that slot as
+  `favicon.ico` and does not convert an SVG placed there.
 - `euclib/apologia/` — the **Code Apologia**: 95 notebooks that quote and
   explain every first-party source, test, script, and configuration line, plus
   the defect register as an appendix. The notebooks are committed with outputs
