@@ -4,7 +4,7 @@
 #
 # AI-ASSISTANCE NOTICE [REVIEWED]
 # This file was written with AI assistance, but it has been carefully checked
-# and edited by the library's author. (2026-12-10)
+# and edited by the library's author. (2026-12-11)
 
 '''``euclib``: a library for tracking data in 2D/3D Euclidean space.
 
