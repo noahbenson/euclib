@@ -45,6 +45,7 @@ from immlib.util._numeric import torch as _torch
 class TestNormalizers(TestCase):
     '''Tests for the individual metadata normalizers.'''
 
+    @skipUnless(_torch.is_installed(), 'torch is not installed')
     def test_normalize_backend(self):
         self.assertIsNone(normalize_backend(None))
         self.assertEqual(normalize_backend('numpy'), 'numpy')

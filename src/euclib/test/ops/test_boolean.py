@@ -488,7 +488,10 @@ class TestTheInputs(TestCase):
         # The shortcut for an empty input must still answer with a result of
         # the kind the cutting path makes: a fresh mesh, wound outward, with
         # NumPy coordinates even when the input was a tensor.
-        import torch
+        try:
+            import torch
+        except ImportError:                    # pragma: no cover
+            self.skipTest("torch is not installed")
         inward = _cube(tris=_CUBE_TRIS[::-1])
         tensor = TriMesh(torch.tensor(asarray(inward.coords)), inward.topo)
         empty = trimesh(zeros((3, 0)), zeros((3, 0), dtype='int64'))
@@ -536,7 +539,10 @@ class TestTheInputs(TestCase):
         self.assertEqual(str(union.coords.units), 'meter')
 
     def test_a_tensor_input_gives_an_array_result(self):
-        import torch
+        try:
+            import torch
+        except ImportError:                    # pragma: no cover
+            self.skipTest("torch is not installed")
         one = _cube()
         other = _cube((0.5, 0.0, 0.0), (1.5, 1.0, 1.0))
         tensor_one = TriMesh(torch.tensor(asarray(one.coords)), one.topo)

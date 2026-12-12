@@ -2326,7 +2326,10 @@ class TestTheEstimateAgainstAField(TestCase):
         route whose backward is *defined* is not the same as one whose answer is
         right --- and this fix changes which basis the fit is written in.
         '''
-        import torch
+        try:
+            import torch
+        except ImportError:                    # pragma: no cover
+            self.skipTest("torch is not installed")
         import numpy as np
         from euclib.types._interp import estimate_gradient
 

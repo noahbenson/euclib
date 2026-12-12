@@ -230,17 +230,38 @@ class TestDocs(TestCase):
         import contextlib
         import doctest
         import io
+
+        class SafeFinder(doctest.DocTestFinder):
+            '''A finder that treats an uninspectable value as not a routine.
+
+            ``doctest`` asks every module value whether it is a function or a
+            class, which unwraps it and so reads ``__wrapped__``. A lazy proxy
+            such as ``immlib.util._numeric.torch`` imports its package on that
+            read and raises when the package is absent. A value that cannot be
+            inspected carries no examples, so it is skipped rather than ending
+            the walk over the module.
+            '''
+
+            def _is_routine(self, obj, /):
+                try:
+                    return super()._is_routine(obj)
+                except Exception:
+                    return False
+
+        finder = SafeFinder()
         attempted = 0
         for module in euclib_modules():
             # doctest reports to stdout, including that a module had no
             # examples at all; only what a failure says is worth keeping.
             report = io.StringIO()
+            runner = doctest.DocTestRunner()
             with contextlib.redirect_stdout(report):
-                result = doctest.testmod(module)
-            attempted += result.attempted
-            if result.failed:
-                self.fail(f"{module.__name__}: {result.failed} of"
-                          f" {result.attempted} examples failed:\n"
+                for test in finder.find(module):
+                    runner.run(test)
+            attempted += runner.tries
+            if runner.failures:
+                self.fail(f"{module.__name__}: {runner.failures} of"
+                          f" {runner.tries} examples failed:\n"
                           f"{report.getvalue()}")
         self.assertGreater(attempted, 0, "no docstring examples were found")
 
