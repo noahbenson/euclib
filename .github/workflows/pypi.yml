@@ -5,7 +5,7 @@
 # Trusted Publishing: the job proves its identity with a short-lived OpenID
 # Connect token, so no API token or password is stored in the repository. The
 # publisher configured on PyPI must name this repository, this workflow file,
-# and the `pypi` environment below.
+# and the `publishing` environment below.
 #
 # by Noah C. Benson
 
@@ -31,7 +31,7 @@ jobs:
     name: Build and publish
     runs-on: ubuntu-latest
     environment:
-      name: pypi
+      name: publishing
       url: https://pypi.org/p/euclib
     permissions:
       # Reading the repository is all the build needs.
