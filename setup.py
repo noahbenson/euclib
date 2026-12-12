@@ -2,9 +2,10 @@
 ###############################################################################
 # setup.py
 #
-# AI-ASSISTANCE NOTICE
-# This file was written with AI assistance and has not yet been carefully
-# reviewed by a human. Verify behaviour against the tests.
+# AI-ASSISTANCE NOTICE [REVIEWED]
+# This file was written with AI assistance, but it has been carefully checked
+# and edited by the library's author. (2026-12-11)
+
 '''The build configuration for the optional ``euclib._c`` extension.
 
 The extension is declared ``optional``: a machine without a compiler gets an
@@ -13,8 +14,8 @@ the pure-Python kernels in ``euclib.utils._pycore``, which are the definition of
 correct behavior. Setting ``EUCLIB_REQUIRE_C`` makes a failed build an error
 instead, for a packager who needs to know that the extension is there.
 
-Everything else about the package --- its metadata, dependencies, and package
-layout --- is declared in ``pyproject.toml``; this file exists only because an
+Everything else about the package---its metadata, dependencies, and package
+layout---is declared in ``pyproject.toml``; this file exists only because an
 extension's sources have to be named somewhere Python can compute them.
 '''
 

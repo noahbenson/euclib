@@ -2,9 +2,10 @@
 ###############################################################################
 # euclib/_c/__init__.py
 #
-# AI-ASSISTANCE NOTICE
-# This file was written with AI assistance and has not yet been carefully
-# reviewed by a human. Verify behaviour against the tests.
+# AI-ASSISTANCE NOTICE [REVIEWED]
+# This file was written with AI assistance, but it has been carefully checked
+# and edited by the library's author. (2026-12-11)
+
 '''The optional C kernels of the ``euclib`` library.
 
 This package exists only to hold the compiled extension ``euclib._c._core``.
