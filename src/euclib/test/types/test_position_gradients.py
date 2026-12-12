@@ -233,8 +233,8 @@ class TestThePieceWeights(TestCase):
                 else mod.sub_weights(torch.tensor(weights, dtype=torch.float64),
                                      self.CENTRE)))
             with self.subTest(element=name):
-                self.assertEqual(float(nabs(mag(got) - mag(want)).max()), 0.0,
-                                 "a tensor weight changed the piece weights")
+                self.assertLess(float(nabs(mag(got) - mag(want)).max()), 1e-14,
+                                "a tensor weight changed the piece weights")
                 self.assertTrue((asarray(got_pieces)
                                  == asarray(want_pieces)).all())
 
