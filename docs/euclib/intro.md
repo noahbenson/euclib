@@ -1,4 +1,4 @@
-# `euclib`: Data in 2D and 3D Euclidean Space
+# `euclib`: Euclidean Geometry in Python
 
 :::{admonition} Warning: This page was written with AI assistance.
 :class: warning

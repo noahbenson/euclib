@@ -12,7 +12,7 @@
 version: 1
 
 project:
-  title: "euclib: Data in 2D and 3D Euclidean Space"
+  title: "euclib: Euclidean Geometry in Python"
   authors:
     - name: Noah C. Benson
       email: nben@uw.edu
