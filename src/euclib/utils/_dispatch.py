@@ -2,9 +2,10 @@
 ###############################################################################
 # euclib/utils/_dispatch.py
 #
-# AI-ASSISTANCE NOTICE
-# This file was written with AI assistance and has not yet been carefully
-# reviewed by a human. Verify behaviour against the tests.
+# AI-ASSISTANCE NOTICE [REVIEWED]
+# This file was written with AI assistance, but it has been carefully checked
+# and edited by the library's author. (2026-12-11)
+
 '''The registry that chooses between a kernel's two implementations.
 
 Every kernel that has a C counterpart also has a pure-Python one, and the
@@ -39,6 +40,7 @@ checks and no argument binding, because a kernel such as
 gate would spend what it saves.
 '''
 
+
 # Dependencies ###############################################################
 
 from __future__ import annotations
@@ -71,7 +73,6 @@ def is_native_float64(value, /):
             and value.dtype == np.float64
             and value.flags.c_contiguous)
 
-
 def is_dispatchable(args, kwargs, /):
     '''Determines whether every array-like argument admits the C kernels.
 
@@ -100,7 +101,6 @@ def is_dispatchable(args, kwargs, /):
             return False
     return True
 
-
 def _is_arraylike(value, /):
     '''Determines whether a value looks like an array rather than a number.'''
     return hasattr(value, 'shape') and hasattr(value, 'dtype')
@@ -124,7 +124,6 @@ class Kernel:
     accelerated : callable or None
         The C implementation, or ``None`` if the extension did not load.
     '''
-
     def __init__(self, native, accelerated=None):
         self.native = native
         self.accelerated = accelerated
@@ -141,18 +140,15 @@ class Kernel:
         # same parameters, which is what test_dispatch checks.
         self.__wrapped__ = native
         self.__signature__ = signature(native)
-
     def __call__(self, *args, **kwargs):
         accelerated = self.accelerated
         if (accelerated is not None
-                and is_dispatchable(args, kwargs)):
+            and is_dispatchable(args, kwargs)):
             return accelerated(*args, **kwargs)
         return self.native(*args, **kwargs)
-
     def __repr__(self):
         where = 'C' if self.accelerated is not None else 'Python'
         return f"<euclib kernel {self.__name__} ({where})>"
-
     @property
     def accelerated_here(self):
         '''Whether this kernel's C implementation is in use.'''

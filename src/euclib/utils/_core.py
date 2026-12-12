@@ -2,9 +2,10 @@
 ###############################################################################
 # euclib/utils/_core.py
 #
-# AI-ASSISTANCE NOTICE
-# This file was written with AI assistance and has not yet been carefully
-# reviewed by a human. Verify behaviour against the tests.
+# AI-ASSISTANCE NOTICE [REVIEWED]
+# This file was written with AI assistance, but it has been carefully checked
+# and edited by the library's author. (2026-12-11)
+
 '''Selects the implementation backend for ``euclib``'s kernels.
 
 ``euclib`` ships an optional C extension, ``euclib._c``, that accelerates a
@@ -25,6 +26,7 @@ adjust the behavior:
     rather than tolerated.
 '''
 
+
 # Dependencies ###############################################################
 
 from __future__ import annotations
@@ -37,7 +39,6 @@ from os import environ
 def _is_true(s, /):
     '''Returns ``True`` if an environment variable's value means "yes".'''
     return s is not None and s.strip().lower() in ('1', 'true', 'yes', 'on')
-
 
 #: ``True`` if the ``euclib._c`` extension was loaded, ``False`` otherwise.
 using_c_extension = False

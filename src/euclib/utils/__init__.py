@@ -2,9 +2,10 @@
 ###############################################################################
 # euclib/utils/__init__.py
 #
-# AI-ASSISTANCE NOTICE
-# This file was written with AI assistance and has not yet been carefully
-# reviewed by a human. Verify behaviour against the tests.
+# AI-ASSISTANCE NOTICE [REVIEWED]
+# This file was written with AI assistance, but it has been carefully checked
+# and edited by the library's author. (2026-12-11)
+
 '''Low-level utility functions for the ``euclib`` library.
 
 The functions in this subpackage are the kernels on which the rest of
@@ -14,6 +15,7 @@ pure Python in ``euclib.utils._pycore`` and, where it pays to do so, again in
 the optional C extension ``euclib._c``; ``euclib.utils._core`` chooses between
 them and records its choice in ``using_c_extension`` and ``backend_error``.
 '''
+
 
 # Dependencies ###############################################################
 

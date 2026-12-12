@@ -2,9 +2,10 @@
 ###############################################################################
 # euclib/test/utils/test_backend.py
 #
-# AI-ASSISTANCE NOTICE
-# This file was written with AI assistance and has not yet been carefully
-# reviewed by a human. Verify behaviour against the tests.
+# AI-ASSISTANCE NOTICE [REVIEWED]
+# This file was written with AI assistance, but it has been carefully checked
+# and edited by the library's author. (2026-12-11)
+
 '''Tests for the backend flags in ``euclib.utils._core``.
 
 The two environment variables are read once, when the module is imported, so a
@@ -16,6 +17,7 @@ This is worth doing rather than assuming, because these flags are how a user
 gets out of a broken build and how a packager insists on a working one, and the
 code that reads them has no other test at all.
 '''
+
 
 # Dependencies ###############################################################
 
@@ -47,14 +49,11 @@ CHILD = (
     "print('kernel', 'C' if split_cells.accelerated_here else 'Python')\n"
 )
 
-
 #: The children that have been run, by the settings they were run under.
 _RUNS = {}
 
-
 #: The variables that decide the backend.
 FLAGS = ('EUCLIB_NO_C_EXTENSIONS', 'EUCLIB_REQUIRE_C')
-
 
 def child_environment(**variables):
     '''Builds an environment that asks about one configuration and no other.
@@ -86,7 +85,6 @@ def child_environment(**variables):
             environment[name] = value
     return environment
 
-
 def _run(**variables):
     '''Runs ``CHILD`` in a fresh interpreter and returns its output.
 
@@ -112,7 +110,6 @@ def _run(**variables):
         _RUNS[key] = (finished.returncode, finished.stdout + finished.stderr)
     return _RUNS[key]
 
-
 def _report(output, /):
     '''Reads the child's report into a dictionary.'''
     report = {}
@@ -122,7 +119,6 @@ def _report(output, /):
                                             'corners', 'kernel'):
             report[parts[0]] = parts[1]
     return report
-
 
 def _state(output, /):
     '''Reads the line a child prints as "state ..." into a list of words.'''
@@ -137,26 +133,22 @@ def _state(output, /):
 
 class TestDisablingTheExtension(TestCase):
     '''``EUCLIB_NO_C_EXTENSIONS``.'''
-
     def test_the_extension_is_not_loaded(self):
         (status, output) = _run(EUCLIB_NO_C_EXTENSIONS='1')
         self.assertEqual(status, 0, output)
         report = _report(output)
         self.assertEqual(report['using'], 'False')
         self.assertEqual(report['kernel'], 'Python')
-
     def test_a_reason_is_given(self):
         # A library that quietly ignores its own flag is worse than one that
         # records why it did so.
         (_, output) = _run(EUCLIB_NO_C_EXTENSIONS='1')
         self.assertEqual(_report(output)['error'], 'False')
-
     def test_the_kernels_still_answer(self):
         (_, output) = _run(EUCLIB_NO_C_EXTENSIONS='1')
         report = _report(output)
         self.assertEqual(report['cells'], '[0, 7]')
         self.assertEqual(report['corners'], '(3, 4)')
-
     def test_a_false_looking_value_leaves_it_alone(self):
         # The comparison is against a child with the variable unset rather than
         # against this process: this process may itself be running under the
@@ -168,16 +160,13 @@ class TestDisablingTheExtension(TestCase):
                 self.assertEqual(_report(output)['using'],
                                  _report(absent)['using'])
 
-
 class TestRequiringTheExtension(TestCase):
     '''``EUCLIB_REQUIRE_C``.'''
-
     @skipUnless(using_c_extension, "the C extension is not built")
     def test_a_working_extension_satisfies_it(self):
         (status, output) = _run(EUCLIB_REQUIRE_C='1')
         self.assertEqual(status, 0, output)
         self.assertEqual(_report(output)['using'], 'True')
-
     def test_an_absent_extension_raises(self):
         # The case the flag exists for: a packager who needs to know that the
         # extension was built rather than to be warned that it was not.
@@ -185,7 +174,6 @@ class TestRequiringTheExtension(TestCase):
                                 EUCLIB_NO_C_EXTENSIONS='1')
         self.assertNotEqual(status, 0)
         self.assertIn('EUCLIB_REQUIRE_C', output)
-
     def test_a_false_looking_value_leaves_it_alone(self):
         for value in ('0', ''):
             with self.subTest(value=value):
@@ -193,24 +181,19 @@ class TestRequiringTheExtension(TestCase):
                                         EUCLIB_NO_C_EXTENSIONS='1')
                 self.assertEqual(status, 0, output)
 
-
 class TestTheFlagItself(TestCase):
     '''What this process reports.'''
-
     def test_using_c_extension_is_a_bool(self):
         self.assertIsInstance(using_c_extension, bool)
-
     def test_backend_error_agrees_with_it(self):
         # An extension in use has no error behind it, and one that is not in
         # use always has a reason.
         import euclib
         self.assertEqual(euclib.backend_error is None, using_c_extension)
-
     def test_the_kernel_is_the_one_the_dispatcher_built(self):
         from euclib.utils import _core
         from euclib.utils import tetrahedron_box_vertices
         self.assertIs(_core._vertices_kernel, tetrahedron_box_vertices)
-
 
 @skipUnless(using_c_extension, "the C extension is not built")
 class TestReloadingReReadsTheFlags(TestCase):
@@ -226,7 +209,6 @@ class TestReloadingReReadsTheFlags(TestCase):
     class in the library and the tests running alongside this one hold
     references to the old ones.
     '''
-
     #: Turn the extension off, reload, look at the state, turn it back on.
     CHILD = (
         "import os\n"
@@ -243,7 +225,6 @@ class TestReloadingReReadsTheFlags(TestCase):
         "euclib.reload_euclib()\n"
         "print('state', first, second, state(), bool(euclib.using_c_extension))\n"
     )
-
     def test_a_reload_picks_up_the_flag(self):
         finished = run([executable, '-c', self.CHILD],
                        env=child_environment(), capture_output=True, text=True)
